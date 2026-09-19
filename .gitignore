@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.env.local
+.env.*.local
+*.log
+test-results/
+docs/ENTERPRISE_UPGRADE_SPEC.md
+docs/STAGED_TASK_CARDS.md
+
+.DS_Store
+.env
