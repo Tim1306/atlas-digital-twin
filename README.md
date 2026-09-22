@@ -1,6 +1,6 @@
 # Web3D 可视化作品集｜Vue3 + TS + Cesium + Three.js
 
-ATLAS 是面向 GIS 开发岗位的三维可视化面试工程，包含 10 个 Cesium 特效/分析案例、3 个 Three.js 案例，以及空间探索和独立性能实验室，共 15 个入口。支持参数实时调节、GLSL 源码预览、中文原理说明、渲染性能面板和基础 GIS 交互。
+ATLAS 是面向 GIS 开发岗位的三维可视化面试工程，包含 10 个 Cesium 特效/分析案例、3 个 Three.js 案例，以及空间探索、智慧园区和独立性能实验室，共 16 个入口。支持参数实时调节、GLSL 源码预览、中文原理说明、渲染性能面板和基础 GIS 交互。
 
 ## 启动
 
@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-打开终端显示的本地地址，默认 `http://localhost:5173/`。端口被占用时 Vite 自动选择下一可用端口。
+打开终端显示的本地地址，默认 `http://localhost:5173/`。配置启用了严格端口检查；端口被占用时启动失败，可通过 `npm run dev -- --port 5174` 指定其他端口。
 
 当前工作区的 `.env.local` 已配置用户提供的客户端 Token。重新获取工程时，复制 `.env.example` 为 `.env.local` 并填写自己的 `VITE_CESIUM_ION_TOKEN`。修改环境变量后重启开发服务。
 
@@ -42,6 +42,10 @@ src/
 ├── shaders/
 │   ├── cesium/        # Fabric 材质、点精灵和后处理 GLSL
 │   └── three/         # 粒子、FBO 后处理、拆解 GLSL
+├── composables/       # 交互分析与绘制协调
+│   ├── analysis/      # 淹没、热力、通视/视域与异步任务代次
+│   ├── tools/         # 测距、面积、标记与清除状态机
+│   └── useFlight.ts   # 预设巡检路径与进度协调
 ├── hooks/
 │   ├── useCesium.ts   # Viewer、在线资源、事件和生命周期
 │   ├── useThree.ts    # Renderer、相机、帧循环和 GPU 资源释放
@@ -107,7 +111,7 @@ src/
 - 默认影像通过 `createWorldImageryAsync`，可用性由账户授权决定；可配置 `VITE_IMAGERY_URL` 替换为有使用权限的 XYZ 影像。
 - 地图保留引擎与数据署名及归属面板。自定义影像需填入对应署名，不应删除服务要求的归属信息。
 
-`VITE_*` 会进入前端构建，客户端 Token 不是服务器秘密。`.env.local` 被 Git 忽略，README 和源码不包含真实 Token。不要填入管理或上传权限的凭据。
+`VITE_*` 通常会进入前端构建；本项目在所有生产构建中将 `VITE_CESIUM_ION_TOKEN` 强制替换为空字符串，即使构建机器存在 `.env.local` 或同名环境变量也不注入。客户端 Token 不是服务器秘密。`.env.local` 被 Git 忽略，README 和源码不包含真实 Token。不要填入管理或上传权限的凭据。
 
 ## 生命周期与性能
 
@@ -123,7 +127,7 @@ Three.js DrawCall 取自 `renderer.info.render.calls`，每帧统一 reset，包
 
 执行 `npm run build` 后把整个 `dist/` 部署到静态站点，必须同时部署 `cesium/` 子目录。支持相对 base 路径和 Hash 场景导航，不需要后端路由重写。为 JS/CSS/纹理启用静态缓存与 Brotli/Gzip，可缓解 Cesium 引擎包较大的首次传输成本。
 
-国内公开访问仍受 Cesium ion 和影像链路影响；应用提供加载、超时、失败与重试处理，无法保证任意国内网络下在线瓦片可达。生产部署需在实际网络测试，并在 ion Token 中设置实际域名。此工程不自动购买、绑定域名或发布到公网。
+国内公开访问仍受 Cesium ion 和影像链路影响；应用提供加载、超时、失败与重试处理，无法保证任意国内网络下在线瓦片可达。当前生产产物不携带 ion Token，因此采用椭球降级模式，真实地形淹没与建筑遮挡分析会明确阻止执行；在线数据完整功能在读取 `.env.local` 的本地开发模式验证。此工程不自动购买、绑定域名或发布到公网。
 
 验证结果与复测步骤见 [VALIDATION.md](./VALIDATION.md)。
 
