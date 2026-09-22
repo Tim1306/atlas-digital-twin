@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useLabText } from "../i18n/labText";
+const L = useLabText();
 import { computed, ref } from "vue";
 import {
   Code2,
@@ -73,29 +75,28 @@ function retry(): void {
         <div class="breadcrumb">
           <button
             class="icon-btn mobile-menu"
-            aria-label="打开导航"
+            :aria-label="L('打开导航')"
             @click="sidebarOpen = true"
           >
             <Menu :size="20" /></button
-          ><span>实验工作台</span><ChevronRight :size="13" /><strong>{{
-            definition.title
-          }}</strong>
+          ><span>{{ L("实验工作台") }}</span
+          ><ChevronRight :size="13" /><strong>{{ L(definition.title) }}</strong>
         </div>
         <div class="header-actions">
           <ExplanationToggle v-model="showExplanation" /><button
             class="header-button"
             @click="showSource = true"
           >
-            <Code2 :size="16" /><span>Shader 源码</span>
+            <Code2 :size="16" /><span>{{ L("Shader 源码") }}</span>
           </button>
           <div class="header-separator"></div>
           <button
             class="icon-btn"
-            title="显示/隐藏参数"
+            :title="L('显示/隐藏参数')"
             @click="rightOpen = !rightOpen"
           >
             <Layers :size="17" /></button
-          ><button class="icon-btn" title="全屏" @click="fullscreen">
+          ><button class="icon-btn" :title="L('全屏')" @click="fullscreen">
             <Maximize2 :size="17" />
           </button>
         </div>
@@ -104,17 +105,19 @@ function retry(): void {
         <div class="viewport">
           <div class="viewport-heading">
             <div>
-              <span class="eyebrow">{{ definition.subtitle }}</span>
+              <span class="eyebrow">{{ L(definition.subtitle) }}</span>
               <h1>
-                {{ definition.title }}<span>{{ definition.number }}</span>
+                {{ L(definition.title) }}<span>{{ L(definition.number) }}</span>
               </h1>
             </div>
             <div class="engine-badge">
               <span class="live-dot"></span
               >{{
-                definition.engine === "cesium"
-                  ? "CESIUM ENGINE"
-                  : "THREE.JS ENGINE"
+                L(
+                  definition.engine === "cesium"
+                    ? "CESIUM ENGINE"
+                    : "THREE.JS ENGINE",
+                )
               }}
             </div>
           </div>
@@ -152,17 +155,17 @@ function retry(): void {
                   status.buildings === 'loading',
               }"
             ></span
-            ><span>{{ status.message }}</span
+            ><span>{{ L(status.message) }}</span
             ><button
               v-if="status.terrain === 'error' || status.buildings === 'error'"
               @click="retry"
             >
-              <RefreshCw :size="12" />重试数据
+              <RefreshCw :size="12" />{{ L("重试数据") }}
             </button>
           </div>
           <div class="compass">
             <span>N</span><Compass :size="30" stroke-width="1" /><small>{{
-              definition.engine === "cesium" ? "WGS 84" : "LOCAL"
+              L(definition.engine === "cesium" ? "WGS 84" : "LOCAL")
             }}</small>
           </div>
           <article v-if="showExplanation" class="explanation-card">
@@ -170,23 +173,25 @@ function retry(): void {
               <span class="eyebrow">BEHIND THE SCENE</span
               ><button
                 class="icon-btn"
-                title="隐藏说明"
+                :title="L('隐藏说明')"
                 @click="showExplanation = false"
               >
                 <X :size="13" />
               </button>
             </header>
-            <h3>让每一帧，都有迹可循。<ArrowUpRight :size="17" /></h3>
+            <h3>
+              {{ L("让每一帧，都有迹可循。") }}<ArrowUpRight :size="17" />
+            </h3>
             <ul>
               <li
                 v-for="(principle, i) in definition.principles"
                 :key="principle"
               >
-                <span>0{{ i + 1 }}</span
-                >{{ principle }}
+                <span>0{{ L(i + 1) }}</span
+                >{{ L(principle) }}
               </li>
             </ul>
-            <p>{{ definition.limits }}</p>
+            <p>{{ L(definition.limits) }}</p>
           </article>
           <div class="viewport-frame corner-tl"></div>
           <div class="viewport-frame corner-br"></div>
@@ -203,27 +208,35 @@ function retry(): void {
         <div class="status-left">
           <span class="live-dot"></span
           ><span>{{
-            definition.engine === "cesium" ? "地理空间工作区" : "图形渲染工作区"
+            L(
+              definition.engine === "cesium"
+                ? "地理空间工作区"
+                : "图形渲染工作区",
+            )
           }}</span
           ><i></i
           ><span class="coordinate">{{
-            coords
-              ? `${coords.longitude.toFixed(5)}° E　${coords.latitude.toFixed(5)}° N　${coords.height.toFixed(1)} m`
-              : definition.engine === "cesium"
-                ? "WGS 84 / ECEF"
-                : "局部场景坐标"
+            L(
+              coords
+                ? `${coords.longitude.toFixed(5)}° E　${coords.latitude.toFixed(5)}° N　${coords.height.toFixed(1)} m`
+                : definition.engine === "cesium"
+                  ? "WGS 84 / ECEF"
+                  : "局部场景坐标",
+            )
           }}</span>
         </div>
         <div class="status-right">
-          <span class="webgpu-status" :title="webGPU.label">WEBGL 2.0</span
+          <span class="webgpu-status" :title="L(webGPU.label)">WEBGL 2.0</span
           ><PerformancePanel
             :metrics="metrics"
             :expanded="showPerformance"
             @toggle="showPerformance = !showPerformance"
           /><span class="resolution">{{
-            definition.engine === "cesium"
-              ? "TERRAIN + 3D TILES"
-              : "GPU RENDERING"
+            L(
+              definition.engine === "cesium"
+                ? "TERRAIN + 3D TILES"
+                : "GPU RENDERING",
+            )
           }}</span>
         </div>
       </footer>

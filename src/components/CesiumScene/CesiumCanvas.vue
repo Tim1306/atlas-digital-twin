@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useLabText } from "../../i18n/labText";
+const L = useLabText();
 import { ref } from "vue";
 import * as C from "cesium";
 import { setupEffects } from "../../scenes/cesium/effects";
@@ -229,31 +231,31 @@ function chooseRegion(region: "city" | "lake"): void {
 <template>
   <div ref="container" class="engine-canvas"></div>
   <div class="map-tools">
-    <button title="默认视角" @click="home">⌂</button
+    <button :title="L('默认视角')" @click="home">⌂</button
     ><button
       :class="{ active: tool === 'pick' }"
-      title="拾取属性"
+      :title="L('拾取属性')"
       @click="setTool('pick')"
     >
       ⌖</button
     ><button
       :class="{ active: tool === 'distance' }"
-      title="距离测量"
+      :title="L('距离测量')"
       @click="setTool('distance')"
     >
       ↔</button
     ><button
       :class="{ active: tool === 'area' }"
-      title="面积测量"
+      :title="L('面积测量')"
       @click="setTool('area')"
     >
       ▱</button
-    ><span></span><button title="清除绘制和分析" @click="clear">×</button>
+    ><span></span><button :title="L('清除绘制和分析')" @click="clear">×</button>
   </div>
   <div v-if="!hideRegion" class="region-switch">
     <span class="live-dot"></span
     ><select
-      aria-label="区域预设"
+      :aria-label="L('区域预设')"
       :value="lake ? 'lake' : 'city'"
       @change="
         chooseRegion(
@@ -261,17 +263,17 @@ function chooseRegion(region: "city" | "lake"): void {
         )
       "
     >
-      <option value="city">旧金山 · 城市建筑</option>
-      <option value="lake">太浩湖 · 山地地形</option>
+      <option value="city">{{ L("旧金山 · 城市建筑") }}</option>
+      <option value="lake">{{ L("太浩湖 · 山地地形") }}</option>
     </select>
   </div>
   <div class="map-hint">
-    <span>{{ instruction }}</span
+    <span>{{ L(instruction) }}</span
     ><button
       v-if="['distance', 'area', 'polygon'].includes(tool) && pointCount > 1"
       @click="finishDrawing"
     >
-      完成绘制
+      {{ L("完成绘制") }}
     </button>
   </div>
   <div v-if="id === 'flight'" class="floating-actions">
@@ -281,30 +283,33 @@ function chooseRegion(region: "city" | "lake"): void {
         params.playing = true;
       "
     >
-      重新播放</button
-    ><span>60 秒预设巡检路径 · 可拖动右侧进度</span>
+      {{ L("重新播放") }}</button
+    ><span>{{ L("60 秒预设巡检路径 · 可拖动右侧进度") }}</span>
   </div>
   <div v-if="id === 'flood'" class="floating-actions">
-    <button @click="setTool('polygon')">绘制分析区</button
+    <button @click="setTool('polygon')">{{ L("绘制分析区") }}</button
     ><button :disabled="busy" class="primary" @click="calculateFlood">
-      {{ busy ? "正在采样真实地形…" : "计算淹没" }}</button
-    ><span>未绘制时使用预设区域</span>
+      {{ L(busy ? "正在采样真实地形…" : "计算淹没") }}</button
+    ><span>{{ L("未绘制时使用预设区域") }}</span>
   </div>
   <div v-if="id === 'visibility'" class="floating-actions">
-    <button :disabled="busy" @click="setTool('sightline')">两点通视</button
+    <button :disabled="busy" @click="setTool('sightline')">
+      {{ L("两点通视") }}</button
     ><button :disabled="busy" class="primary" @click="setTool('observer')">
-      设置观察点 · 视域</button
-    ><span v-if="busy">分析中…</span><span v-else>绿：可见 · 红：遮挡</span>
+      {{ L("设置观察点 · 视域") }}</button
+    ><span v-if="busy">{{ L("分析中…") }}</span
+    ><span v-else>{{ L("绿：可见 · 红：遮挡") }}</span>
   </div>
   <div v-if="id === 'heatmap'" class="heat-editor">
     <div class="heat-editor-head">
-      <span>模拟温度监测点</span><button @click="addHeatPoint">＋ 添加</button>
+      <span>{{ L("模拟温度监测点") }}</span
+      ><button @click="addHeatPoint">{{ L("＋ 添加") }}</button>
     </div>
     <div class="heat-points">
       <label v-for="(point, i) in heatPoints" :key="i"
-        ><span>P{{ String(i + 1).padStart(2, "0") }}</span
+        ><span>P{{ L(String(i + 1).padStart(2, "0")) }}</span
         ><input
-          aria-label="温度"
+          :aria-label="L('温度')"
           v-model.number="point.value"
           type="number"
           min="-20"
@@ -325,9 +330,9 @@ function chooseRegion(region: "city" | "lake"): void {
     <div class="heat-legend"></div>
     <div class="legend-labels">
       <span>10°C</span
-      ><span>{{ params.raised ? "三维曲面" : "二维热力场" }}</span
+      ><span>{{ L(params.raised ? "三维曲面" : "二维热力场") }}</span
       ><span>45°C</span>
     </div>
-    <small>{{ busy ? "正在计算…" : "普通克里金 · 模拟数据" }}</small>
+    <small>{{ L(busy ? "正在计算…" : "普通克里金 · 模拟数据") }}</small>
   </div>
 </template>

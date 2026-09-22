@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { onErrorCaptured, ref } from "vue";
+import { useI18n } from "vue-i18n";
+const { t } = useI18n();
 const error = ref("");
 const generation = ref(0);
 onErrorCaptured((cause: Error) => {
@@ -9,7 +11,7 @@ onErrorCaptured((cause: Error) => {
 </script>
 <template>
   <section v-if="error" class="page">
-    <h2>场景暂时不可用 / Scene unavailable</h2>
+    <h2>{{ t("common.unavailable") }}</h2>
     <p>{{ error }}</p>
     <button
       @click="
@@ -17,7 +19,7 @@ onErrorCaptured((cause: Error) => {
         generation++;
       "
     >
-      重试 / Retry
+      {{ t("common.retry") }}
     </button>
   </section>
   <slot v-else :key="generation" />

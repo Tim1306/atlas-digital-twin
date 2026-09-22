@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useLabText } from "../../i18n/labText";
+const L = useLabText();
 import { ref } from "vue";
 import CesiumCanvas from "./CesiumCanvas.vue";
 import type {
@@ -49,9 +51,9 @@ function changeRegion(event: Event): void {
   />
   <div class="region-switch">
     <span class="live-dot"></span
-    ><select aria-label="区域预设" :value="region" @change="changeRegion">
-      <option value="city">旧金山 · 城市建筑</option>
-      <option value="lake">太浩湖 · 山地地形</option>
+    ><select :aria-label="L('区域预设')" :value="region" @change="changeRegion">
+      <option value="city">{{ L("旧金山 · 城市建筑") }}</option>
+      <option value="lake">{{ L("太浩湖 · 山地地形") }}</option>
     </select>
   </div>
 </template>

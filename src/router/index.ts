@@ -1,3 +1,10 @@
+import { useAuthStore } from "../stores/auth";
+import type { Role } from "../stores/auth";
+declare module "vue-router" {
+  interface RouteMeta {
+    roles?: Role[];
+  }
+}
 import { createRouter, createWebHistory } from "vue-router";
 import { scenes } from "../config/scenes";
 const legacy = location.hash.slice(1);
@@ -10,10 +17,12 @@ export const router = createRouter({
     { path: "/login", component: () => import("../features/LoginPage.vue") },
     {
       path: "/dashboard",
+      meta: { roles: ["admin", "operator", "viewer"] },
       component: () => import("../features/dashboard/DashboardPage.vue"),
     },
     {
       path: "/story",
+      meta: { roles: ["admin", "operator", "viewer"] },
       redirect: "/story/flood",
       children: [
         {
@@ -24,6 +33,7 @@ export const router = createRouter({
     },
     {
       path: "/lab",
+      meta: { roles: ["admin", "operator", "viewer"] },
       redirect: "/lab/campus",
       children: [
         {
@@ -34,4 +44,11 @@ export const router = createRouter({
     },
     { path: "/:pathMatch(.*)*", redirect: "/dashboard" },
   ],
+});
+
+router.beforeEach((to) => {
+  if (to.path === "/login") return true;
+  const auth = useAuthStore();
+  if (!auth.role) return { path: "/login", query: { redirect: to.fullPath } };
+  if (to.meta.roles && !auth.allows(to.meta.roles)) return "/dashboard";
 });

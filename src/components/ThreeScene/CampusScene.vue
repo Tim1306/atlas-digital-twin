@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useLabText } from "../../i18n/labText";
+const L = useLabText();
 import { ref } from "vue";
 import * as THREE from "three";
 import { useIncident } from "../../hooks/useIncident";
@@ -359,86 +361,102 @@ useThree(
 <template>
   <div ref="container" class="engine-canvas"></div>
   <div class="campus-info">
-    <span>杭州科创园区风格 · 模拟场景</span><strong>云栖 · 智慧园区</strong>
-    <p>07 栋建筑　/　研发 · 办公 · 人才服务</p>
+    <span>{{ L("杭州科创园区风格 · 模拟场景") }}</span
+    ><strong>{{ L("云栖 · 智慧园区") }}</strong>
+    <p>{{ L("07 栋建筑　/　研发 · 办公 · 人才服务") }}</p>
   </div>
   <div class="campus-selection">
     <span :class="{ resolved: incidentStage === 'resolved' }">{{
-      incidentStage === "idle"
-        ? "● 当前无活动警情"
-        : incidentStage === "resolved"
-          ? "● 火警已处置完成"
-          : "● 1 条烟感火警"
+      L(
+        incidentStage === "idle"
+          ? "● 当前无活动警情"
+          : incidentStage === "resolved"
+            ? "● 火警已处置完成"
+            : "● 1 条烟感火警",
+      )
     }}</span>
     <p>
       {{
-        selected
-          ? selected.name + " · " + selected.use
-          : "点击楼宇查看属性 · 拖动旋转 · 滚轮缩放"
+        L(
+          selected
+            ? selected.name + " · " + selected.use
+            : "点击楼宇查看属性 · 拖动旋转 · 滚轮缩放",
+        )
       }}
     </p>
-    <p v-if="error">{{ error }}</p>
+    <p v-if="error">{{ L(error) }}</p>
   </div>
   <div class="incident-card">
     <div class="incident-head">
-      <span>火警处置演示</span
+      <span>{{ L("火警处置演示") }}</span
       ><strong>{{
-        incidentStage === "idle"
-          ? "待开始"
-          : incidentStage === "resolved"
-            ? "已完成"
-            : "处理中"
+        L(
+          incidentStage === "idle"
+            ? "待开始"
+            : incidentStage === "resolved"
+              ? "已完成"
+              : "处理中",
+        )
       }}</strong>
     </div>
-    <div class="incident-location">B2 栋 2 楼 · 烟感报警</div>
+    <div class="incident-location">{{ L("B2 栋 2 楼 · 烟感报警") }}</div>
     <div class="incident-steps">
-      <span :class="{ active: incidentStage !== 'idle' }">发现</span>
+      <span :class="{ active: incidentStage !== 'idle' }">{{ L("发现") }}</span>
       <span
         :class="{
           active: ['confirmed', 'dispatched', 'arrived', 'resolved'].includes(
             incidentStage,
           ),
         }"
-        >确认</span
+        >{{ L("确认") }}</span
       >
       <span
         :class="{
           active: ['dispatched', 'arrived', 'resolved'].includes(incidentStage),
         }"
-        >通报</span
+        >{{ L("通报") }}</span
       >
-      <span :class="{ active: ['arrived', 'resolved'].includes(incidentStage) }"
-        >到场</span
+      <span
+        :class="{ active: ['arrived', 'resolved'].includes(incidentStage) }"
+        >{{ L("到场") }}</span
       >
-      <span :class="{ active: incidentStage === 'resolved' }">完成</span>
+      <span :class="{ active: incidentStage === 'resolved' }">{{
+        L("完成")
+      }}</span>
     </div>
     <div class="incident-metrics">
-      <span>确认 <b>45 秒</b></span
-      ><span>到场 <b>3分20秒</b></span
-      ><span>设施在线 <b>98.6%</b></span>
+      <span
+        >{{ L("确认") }}<b>{{ L("45 秒") }}</b></span
+      ><span
+        >{{ L("到场") }}<b>{{ L("3分20秒") }}</b></span
+      ><span>{{ L("设施在线") }}<b>98.6%</b></span>
     </div>
     <div class="campus-actions">
-      <button @click="resetCamera">全园视角</button
+      <button @click="resetCamera">{{ L("全园视角") }}</button
       ><label class="demo-toggle"
-        ><input v-model="autoDemo" type="checkbox" @change="toggleDemo" /><span
-          >自动演示</span
-        ></label
-      ><button @click="alarm">模拟烟感报警</button
+        ><input
+          v-model="autoDemo"
+          type="checkbox"
+          @change="toggleDemo"
+        /><span>{{ L("自动演示") }}</span></label
+      ><button @click="alarm">{{ L("模拟烟感报警") }}</button
       ><button
         v-if="incidentStage !== 'idle' && incidentStage !== 'resolved'"
         @click="advanceIncident"
       >
         {{
-          incidentStage === "alarm"
-            ? "确认火警"
-            : incidentStage === "confirmed"
-              ? "通知并派单"
-              : incidentStage === "dispatched"
-                ? "确认到场"
-                : "解除警情"
+          L(
+            incidentStage === "alarm"
+              ? "确认火警"
+              : incidentStage === "confirmed"
+                ? "通知并派单"
+                : incidentStage === "dispatched"
+                  ? "确认到场"
+                  : "解除警情",
+          )
         }}</button
       ><button v-else-if="incidentStage === 'resolved'" @click="resetAlarm">
-        重置演示
+        {{ L("重置演示") }}
       </button>
     </div>
   </div>

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useLabText } from "../../i18n/labText";
+const L = useLabText();
 import { computed, ref } from "vue";
 import { X, Copy, Code2, Check } from "lucide-vue-next";
 import type { ShaderSource } from "../../types";
@@ -22,9 +24,9 @@ async function copy(): Promise<void> {
       <header>
         <div>
           <Code2 :size="18" /><strong>GLSL SOURCE</strong
-          ><span>当前场景实际使用的着色器</span>
+          ><span>{{ L("当前场景实际使用的着色器") }}</span>
         </div>
-        <button class="icon-btn" title="关闭" @click="emit('close')">
+        <button class="icon-btn" :title="L('关闭')" @click="emit('close')">
           <X :size="20" />
         </button>
       </header>
@@ -38,10 +40,10 @@ async function copy(): Promise<void> {
             copied = false;
           "
         >
-          {{ item.name }}<small>{{ item.stage }}</small></button
+          {{ L(item.name) }}<small>{{ L(item.stage) }}</small></button
         ><button class="copy-button" @click="copy">
           <Check v-if="copied" :size="14" /><Copy v-else :size="14" />{{
-            copied ? "已复制" : "复制"
+            L(copied ? "已复制" : "复制")
           }}
         </button>
       </div>
@@ -55,9 +57,15 @@ async function copy(): Promise<void> {
         <pre><code>{{source.source}}</code></pre>
       </div>
       <p v-else class="no-shader">
-        当前场景使用引擎渲染与 TypeScript 空间交互，没有额外的自定义 Shader。
+        {{
+          L(
+            "当前场景使用引擎渲染与 TypeScript 空间交互，没有额外的自定义 Shader。",
+          )
+        }}
       </p>
-      <footer>GLSL · UTF-8 <span>只读预览 / 中文原理注释</span></footer>
+      <footer>
+        GLSL · UTF-8 <span>{{ L("只读预览 / 中文原理注释") }}</span>
+      </footer>
     </section>
   </div>
 </template>

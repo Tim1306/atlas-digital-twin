@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useLabText } from "../../i18n/labText";
+const L = useLabText();
 import { ref, shallowRef, watch } from "vue";
 import * as THREE from "three";
 import { setupBloom } from "../../scenes/three/bloom";
@@ -362,13 +364,13 @@ function reset(): void {
   <div ref="container" class="engine-canvas"></div>
   <div v-if="id === 'stress' && !params.running" class="canvas-note">
     <span class="eyebrow">CONTROLLED BENCHMARK</span>
-    <h2>准备好，探索性能边界。</h2>
-    <p>设置右侧负载参数后，启动 30 秒压力测试。</p>
+    <h2>{{ L("准备好，探索性能边界。") }}</h2>
+    <p>{{ L("设置右侧负载参数后，启动 30 秒压力测试。") }}</p>
   </div>
   <div v-if="id === 'explode'" class="floating-actions">
-    <span>{{ selectedName || "点击选择零件" }}</span
+    <span>{{ L(selectedName || "点击选择零件") }}</span
     ><button v-if="selectedName" @click="isolated = !isolated">
-      {{ isolated ? "显示全部" : "隔离零件" }}</button
-    ><button @click="reset">视角复位</button>
+      {{ L(isolated ? "显示全部" : "隔离零件") }}</button
+    ><button @click="reset">{{ L("视角复位") }}</button>
   </div>
 </template>
