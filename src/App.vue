@@ -1,13 +1,31 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { ref, onMounted, onBeforeUnmount } from "vue";
 import { router } from "./router";
 import { scenes } from "./config/scenes";
 import { useUiStore } from "./stores/ui";
 import { useAuthStore } from "./stores/auth";
 import ErrorBoundary from "./features/error/ErrorBoundary.vue";
 import LoadingSkeleton from "./features/error/LoadingSkeleton.vue";
+import { useCampusStore } from "./stores/campus";
+import { setSessionProvider } from "./api/client";
+const campus = useCampusStore();
+const controller = new AbortController();
+let timer: ReturnType<typeof setTimeout>;
+async function poll() {
+  await campus.tick(1000, controller.signal);
+  if (!controller.signal.aborted) timer = setTimeout(poll, 1000);
+}
+onMounted(async () => {
+  await campus.initialize(controller.signal);
+  if (!controller.signal.aborted) void poll();
+});
+onBeforeUnmount(() => {
+  controller.abort();
+  clearTimeout(timer);
+});
 const ui = useUiStore();
 const auth = useAuthStore();
+setSessionProvider(() => auth.session);
 const loading = ref(false);
 router.beforeEach(() => {
   loading.value = true;

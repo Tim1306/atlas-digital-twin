@@ -12,6 +12,7 @@
     "format": "prettier --write src vite.config.ts tsconfig.json package.json README.md VALIDATION.md"
   },
   "dependencies": {
+    "axios": "1.20.0",
     "cesium": "1.145.0",
     "lucide-vue-next": "^0.468.0",
     "pinia": "4.0.3",

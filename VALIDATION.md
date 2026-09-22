@@ -113,3 +113,11 @@ info 0 / low 0 / moderate 0 / high 0 / critical 0
 - typecheck 通过；Vitest 4 文件、19 项通过；生产构建通过，保留既有 Cesium 大块警告。
 - 原锁文件已有包版本变化为 0。核心场景、Shader 与 cesiumInternals 未修改。
 - 部署采用根路径 History 路由，静态服务器须回退 index.html；现有 Vercel rewrite 已满足。相对子目录部署需统一配置 Vite base 与 Cesium 资源前缀。
+
+## Phase 3 数据层（2026-09-23）
+
+- 定义 Device/TelemetryPoint/Alarm/Region/StoryStep 与四类 repository；axios 配置超时、AbortSignal、会话头、统一错误和请求计数。
+- Mock 按种子生成 72 台设备、4 区域、六类指标；每秒采样、趋势与噪声、定期告警、脚本注入和 1/5/10 倍速。
+- Chrome 驾驶舱显示 72 台设备，连续观察六类数值刷新；选择 10× 后模拟时钟加速。
+- typecheck、test、build 均通过；5 文件 24 项测试，含新增 5 项生成器测试。http 环境构建亦通过；HTTP 仅提供契约实现，未连接真实服务。
+- 原仓库没有 src/api/index.ts，无旧文件需要迁移或删除。
