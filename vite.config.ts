@@ -2,7 +2,7 @@ import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
 import { viteStaticCopy } from "vite-plugin-static-copy";
 export default defineConfig(({ command }) => ({
-  base: "./",
+  base: "/",
   server: { port: 5173, strictPort: true },
   plugins: [
     vue(),
@@ -14,7 +14,7 @@ export default defineConfig(({ command }) => ({
     }),
   ],
   define: {
-    CESIUM_BASE_URL: JSON.stringify("./cesium/"),
+    CESIUM_BASE_URL: JSON.stringify("/cesium/"),
     ...(command === "build"
       ? { "import.meta.env.VITE_CESIUM_ION_TOKEN": JSON.stringify("") }
       : {}),

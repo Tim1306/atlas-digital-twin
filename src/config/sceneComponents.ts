@@ -1,18 +1,27 @@
 import { defineAsyncComponent } from "vue";
+import LoadingSkeleton from "../features/error/LoadingSkeleton.vue";
 import type { SceneDefinition } from "../types";
 
-const campus = defineAsyncComponent(
-  () => import("../components/ThreeScene/CampusScene.vue"),
-);
-const explorer = defineAsyncComponent(
-  () => import("../components/CesiumScene/ExplorerScene.vue"),
-);
-const cesium = defineAsyncComponent(
-  () => import("../components/CesiumScene/CesiumCanvas.vue"),
-);
-const three = defineAsyncComponent(
-  () => import("../components/ThreeScene/ThreeCanvas.vue"),
-);
+const campus = defineAsyncComponent({
+  loader: () => import("../components/ThreeScene/CampusScene.vue"),
+  loadingComponent: LoadingSkeleton,
+  delay: 0,
+});
+const explorer = defineAsyncComponent({
+  loader: () => import("../components/CesiumScene/ExplorerScene.vue"),
+  loadingComponent: LoadingSkeleton,
+  delay: 0,
+});
+const cesium = defineAsyncComponent({
+  loader: () => import("../components/CesiumScene/CesiumCanvas.vue"),
+  loadingComponent: LoadingSkeleton,
+  delay: 0,
+});
+const three = defineAsyncComponent({
+  loader: () => import("../components/ThreeScene/ThreeCanvas.vue"),
+  loadingComponent: LoadingSkeleton,
+  delay: 0,
+});
 
 /** 只有具有独立 UI 的场景需要专用入口，其余按引擎复用画布。 */
 export function sceneComponent(scene: SceneDefinition) {

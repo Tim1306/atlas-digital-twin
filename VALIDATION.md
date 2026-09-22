@@ -103,3 +103,13 @@ info 0 / low 0 / moderate 0 / high 0 / critical 0
 
 - 本轮仅执行 Phase 0。未安装路由、状态管理或数据层依赖，未进入后续阶段。
 - 开工检查时仓库已有提交 `9ff5402`；本轮未执行初始化或提交，等待用户确认审核后的基线。用户已有的未跟踪 `vercel.json` 保持原样。
+
+## Phase 2 应用基建（2026-09-23）
+
+- 路由覆盖登录、驾驶舱、三域业务及 16 个实验室入口；旧 `/#flood` 实测跳转 `/lab/flood`。
+- Pinia 分离 auth/campus/scene/ui；场景按路由 key 卸载，保留原组件、分析算法与 Worker 生命周期。
+- Chrome 连续切换全部 16 个入口，逐次可见 canvas 数量为 1；未发现新着色器编译错误。首次检查发现相对 Cesium 资源地址在嵌套路由失效，改为根路径后复验成功；此前日志中的资源解码错误未在修复后重现。
+- 新增路由加载、异步场景与 Cesium 初始化骨架，以及路由隔离错误边界。
+- typecheck 通过；Vitest 4 文件、19 项通过；生产构建通过，保留既有 Cesium 大块警告。
+- 原锁文件已有包版本变化为 0。核心场景、Shader 与 cesiumInternals 未修改。
+- 部署采用根路径 History 路由，静态服务器须回退 index.html；现有 Vercel rewrite 已满足。相对子目录部署需统一配置 Vite base 与 Cesium 资源前缀。

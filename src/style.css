@@ -1552,3 +1552,113 @@ input[type="range"] {
     font-size: 19px;
   }
 }
+
+.enterprise-shell {
+  display: flex;
+  height: 100%;
+  background: var(--bg);
+}
+.enterprise-nav {
+  width: 220px;
+  flex-shrink: 0;
+  overflow: auto;
+  padding: 20px 14px;
+  background: #121b19;
+  border-right: 1px solid #293a35;
+}
+.enterprise-nav h2 {
+  letter-spacing: 4px;
+}
+.enterprise-nav small {
+  display: block;
+  font-size: 10px;
+  margin-top: 8px;
+}
+.enterprise-nav h4,
+.enterprise-nav h5 {
+  color: #83998e;
+  margin: 18px 10px 6px;
+}
+.enterprise-nav a {
+  display: block;
+  padding: 7px 12px;
+  color: #abbfb6;
+  text-decoration: none;
+  border-radius: 5px;
+  font-size: 12px;
+}
+.enterprise-nav a.router-link-active {
+  color: #92e8bd;
+  background: #233c32;
+}
+.enterprise-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.enterprise-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 52px;
+  padding: 0 20px;
+  border-bottom: 1px solid #293a35;
+}
+.enterprise-header .header-actions {
+  margin-left: auto;
+}
+.enterprise-header button,
+.page button {
+  background: #233c32;
+  color: #b5e9cc;
+  border: 1px solid #3b5949;
+  padding: 7px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.route-content {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  overflow: auto;
+}
+.page {
+  padding: 32px;
+}
+.page h1 {
+  font-size: 32px;
+}
+.loading-skeleton {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  background: #101b19e8;
+  display: grid;
+  place-content: center;
+  color: #95b2a3;
+  pointer-events: none;
+}
+.loading-skeleton span {
+  height: 8px;
+  width: 240px;
+  background: linear-gradient(90deg, #20372e, #77ba98, #20372e);
+  background-size: 200%;
+  animation: skeleton 1.5s infinite;
+}
+@keyframes skeleton {
+  to {
+    background-position: 200%;
+  }
+}
+@media (max-width: 800px) {
+  .enterprise-nav {
+    width: 170px;
+  }
+  .enterprise-header {
+    padding: 0 8px;
+  }
+  .enterprise-header > span {
+    display: none;
+  }
+}
