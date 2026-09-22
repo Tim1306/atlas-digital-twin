@@ -136,3 +136,43 @@ info 0 / low 0 / moderate 0 / high 0 / critical 0
 - typecheck 通过；Vitest 7 文件、32 项通过；build 通过，保留 Cesium 大块提示。
 - 原有四个引擎入口的 script 经语法树规范化对比（排除新增文本适配导入）一致。全部既有 Shader、scenes、hooks、composables 与 cesiumInternals 未修改。原锁文件已有包版本变化 0，显式 any 节点 0，生产凭据匹配 0。
 - 消防补充整段实测：2× 播放 46 秒脚本，实际发生 01:35:05、告警 01:35:08、确认 01:35:11、处置 01:35:17、完成 01:35:28；报表显示响应约 3.0s、处置约 11.1s。低画质关闭自动调档后持续有效，画面与报表截图已在验收会话记录。
+
+## Phase 5 工程化（2026-09-23）
+
+### 回归与截图
+
+- 安装允许清单内的 @playwright/test，既有锁定依赖版本未变；新增 e2e 的 TypeScript strict 检查，无显式 any。
+- 7 条 Chromium 用例覆盖登录重定向与刷新会话、语言持久化、驾驶舱六卡与讲解模式、三域播放/暂停/闭环、只读角色、重置和跳过、全部 16 个实验室路由、单画布、英文呈现、无 Token 分析阻止以及业务自动降级。
+- 低帧率测试在测试页面替换 RAF 调度为约 16 FPS，验证自动降至低档、关闭自动后保持手选高档、实验室分辨率仍为默认 1。这是受控浏览器回归，不是特定显卡的硬件性能报告。
+- 9 张截图基线：login-zh、login-en、dashboard、story-flood、story-fire、story-phm、lab-flood、lab-heatmap、lab-explode。路径：tests/e2e/operations.spec.ts-snapshots/，基线环境为 macOS 15.7.9 ARM64、Chromium、1440×1000。
+- 实时数值、曲线与 WebGL canvas 在像素比较中遮罩；完整渲染截图作为 HTML 报告附件保留。另有剧情状态、单画布、脚本异常和着色器错误断言，不用静态截图冒充三维算法或性能验证。
+- 常规回归禁止创建或更新基线；只有显式 test:e2e:update 才重建全部基线。工作区已有的中英品牌名称调整保留，截图与当前界面一致。
+
+### 流水线与部署
+
+- GitHub Actions 配置通过 actionlint 1.7.7；push/pull_request/workflow_dispatch 触发类型检查→单测→构建→截图回归，macos-15 与本地基线同代，失败上传 trace 和截图。
+- 独立 Ubuntu 任务配置 Docker 构建与静态路由检查。Dockerfile 使用 Node 22.22.1 Alpine 构建、Nginx 1.28.0 Alpine 托管，两镜像标签均通过公共镜像元数据 HTTP 200 确认；Docker 上下文排除环境变量及两份工作文档。
+- 本机未安装 Docker，未声称完成容器构建。使用官方 Nginx 1.28.0 源码在临时目录编译独立二进制，实际执行 nginx -t 成功；未向项目添加相关依赖。
+- 独立 Nginx HTTP 检查：/story/fire 返回 200 和 no-cache；Cesium 地形高度 JSON 返回 200、一天缓存与 gzip；带哈希脚本返回 200、immutable 一年缓存与 gzip；缺失 assets/cesium 资源返回 404。临时验证服务器已停止。
+- README 更新导航、角色、剧情、数据切换、双语、画质分档、截图适用边界、History 回退和 Docker 使用方式。原 GIS 精度、在线数据和目标硬件边界保留。
+- 本轮只做本地提交，没有推送或触发远端 Actions；远端工作流状态与容器构建结果须在后续 push 后确认，不将本地通过报告为远端 CI 全绿。
+
+### 命令结果
+
+```text
+npm run typecheck
+通过，退出码 0（含 e2e 配置与测试的 strict 检查）
+
+npm test
+Test Files  7 passed (7)
+Tests       32 passed (32)
+
+npm run build
+通过，退出码 0；保留既有 Cesium 大块警告
+
+npm run test:e2e:update
+7 passed；9 张基线已按当前界面重新生成
+```
+
+- 依赖锁文件与 Phase 4 比较：已有包版本变化 0；新增直接依赖仅 @playwright/test。源码、测试与配置显式 any 节点为 0；禁改核心目录无变化；产物凭据匹配 0；环境变量文件和两份工作文档未被跟踪。
+- 最终 `npm run test:e2e`：7 passed（2.5m）；禁止更新基线模式通过，9 个 PNG 的 SHA-256 与运行前一致，未产生基线改写。

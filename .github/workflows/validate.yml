@@ -1,0 +1,50 @@
+name: Validate and capture
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+concurrency:
+  group: validation-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  validate:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.22.1'
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+        env:
+          VITE_DATA_SOURCE: mock
+      - run: npx playwright install chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-regression
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+  deployment:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t atlas-validation .
+      - name: Verify static hosting
+        run: |
+          docker run -d --name atlas-validation -p 8080:80 atlas-validation
+          curl -fsS --retry 5 --retry-connrefused --retry-delay 1 http://localhost:8080/story/fire > /tmp/atlas-page.html
+          test -s /tmp/atlas-page.html
+          curl -fsS http://localhost:8080/cesium/Assets/approximateTerrainHeights.json > /tmp/atlas-terrain.json
+          test -s /tmp/atlas-terrain.json
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/assets/missing.js)" = 404
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/cesium/missing.json)" = 404
+      - run: docker logs atlas-validation
+        if: always()

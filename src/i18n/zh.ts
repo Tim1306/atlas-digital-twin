@@ -1,6 +1,6 @@
 export default {
   common: {
-    center: "智慧园区运营中心",
+    center: "空间可视化实验室",
     overview: "总览驾驶舱",
     business: "业务演示",
     lab: "技术实验室",

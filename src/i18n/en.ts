@@ -1,6 +1,6 @@
 export default {
   common: {
-    center: "Campus Operations Center",
+    center: "Spatial Visualization Lab",
     overview: "Overview",
     business: "Business scenarios",
     lab: "Technical laboratory",
