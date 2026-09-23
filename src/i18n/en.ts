@@ -1,5 +1,12 @@
 export default {
   common: {
+    day: "Day",
+    night: "Night",
+    toggleTheme: "Switch color theme",
+    expandNav: "Expand navigation",
+    collapseNav: "Collapse navigation",
+    toggleNav: "Show or hide navigation",
+
     center: "Spatial Visualization Lab",
     overview: "Overview",
     business: "Business scenarios",
@@ -38,6 +45,21 @@ export default {
     note: "No password required. Refreshing the page ends this demo session.",
   },
   dashboard: {
+    live: "Live monitoring",
+    time: "Time",
+    count: "Devices",
+    events: "Alarm count",
+    threshold: "Warning",
+    available: "Online",
+    unavailable: "Offline / warning",
+    stage: "Presentation stage",
+    next: "Next insight",
+    telemetryNote: "Last two minutes · Live telemetry",
+    alarmNote: "10-second windows · Alarm occurrences",
+    coverage: "Regional coverage",
+    welcome: "WELCOME TO ATLAS",
+    journey: "01 / SENSE　02 / UNDERSTAND　03 / RESPOND",
+
     title: "Operational overview",
     subtitle: "A unified view of assets, space and incidents",
     alarms: "Alarm trend",

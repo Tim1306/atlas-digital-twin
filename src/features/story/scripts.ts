@@ -1,4 +1,9 @@
-import type { Localized, StoryAction, StoryStep } from "../../types/domain";
+import type {
+  CameraCommand,
+  Localized,
+  StoryAction,
+  StoryStep,
+} from "../../types/domain";
 export type Domain = "flood" | "fire" | "phm";
 const text = (zh: string, en: string): Localized => ({ zh, en });
 const parameter = (key: string, value: number): StoryAction => ({
@@ -23,21 +28,28 @@ const step = (
   zh: string,
   en: string,
   actions: StoryAction[],
-  camera = false,
+  camera?: CameraCommand,
 ): StoryStep => ({
   id,
   time,
   text: text(zh, en),
   actions,
-  ...(camera
-    ? {
-        camera: {
-          position: [12, 10, 16] as [number, number, number],
-          target: [-4, 1, 0] as [number, number, number],
-        },
-      }
-    : {}),
+  ...(camera ? { camera } : {}),
 });
+export const overviewCamera: CameraCommand = {
+  position: [28, 25, 32],
+  target: [0, 1, 0],
+};
+const views = {
+  overview: overviewCamera,
+  floodResponse: { position: [23, 11, 12], target: [13, 1, 0] },
+  fireResponse: { position: [-18, 16, 17], target: [-5, 1, 0] },
+  phmResponse: { position: [4.5, 8, 8], target: [4, 1, 1] },
+  flood: { position: [24, 15, 18], target: [12, 0, 0] },
+  fire: { position: [-19, 13, 14], target: [-7, 2, -2] },
+  phm: { position: [4.5, 11, 12], target: [4, 1, 1] },
+} satisfies Record<string, CameraCommand>;
+
 export const scripts: Record<Domain, StoryStep[]> = {
   flood: [
     step(
@@ -79,7 +91,7 @@ export const scripts: Record<Domain, StoryStep[]> = {
       "值班员确认告警，定位园区受影响区域。",
       "Operator acknowledges the alarm and locates the affected area.",
       [incident("ack")],
-      true,
+      views.flood,
     ),
     step(
       "flood",
@@ -99,6 +111,7 @@ export const scripts: Record<Domain, StoryStep[]> = {
         particle("water", true),
         telemetry("water_level", 4.1),
       ],
+      views.floodResponse,
     ),
     step(
       "recovery",
@@ -117,6 +130,7 @@ export const scripts: Record<Domain, StoryStep[]> = {
       "防汛处置完成，回顾响应与处置时间。",
       "Flood response completed. Review response and resolution times.",
       [incident("resolved"), particle("water", false)],
+      views.overview,
     ),
   ],
   fire: [
@@ -158,7 +172,7 @@ export const scripts: Record<Domain, StoryStep[]> = {
       "确认火情，镜头定位起火楼栋。",
       "Confirm the incident and focus on the affected building.",
       [incident("ack")],
-      true,
+      views.fire,
     ),
     step(
       "fire",
@@ -182,6 +196,7 @@ export const scripts: Record<Domain, StoryStep[]> = {
         parameter("vehicle", 1),
         telemetry("temperature", 68),
       ],
+      views.fireResponse,
     ),
     step(
       "arrival",
@@ -208,6 +223,7 @@ export const scripts: Record<Domain, StoryStep[]> = {
       "消防事件闭环，查看实际执行时间线。",
       "Fire incident closed. Review the actual execution timeline.",
       [incident("resolved"), particle("water", false)],
+      views.overview,
     ),
   ],
   phm: [
@@ -249,7 +265,7 @@ export const scripts: Record<Domain, StoryStep[]> = {
       "工单派发给检修人员，确认接单。",
       "Assign the work order to a technician and acknowledge receipt.",
       [incident("ack"), parameter("order", 2), parameter("crew", 1)],
-      true,
+      views.phm,
     ),
     step(
       "handling",
@@ -257,6 +273,7 @@ export const scripts: Record<Domain, StoryStep[]> = {
       "停机检修，展开装配体检查转子与轴承。",
       "Stop for maintenance; explode the assembly to inspect the rotor and bearings.",
       [incident("handling"), parameter("order", 3), parameter("explode", 1)],
+      views.phmResponse,
     ),
     step(
       "retest",
@@ -275,6 +292,7 @@ export const scripts: Record<Domain, StoryStep[]> = {
       "检修工单关闭，生成设备健康闭环报表。",
       "Close the maintenance order and review the equipment health report.",
       [incident("resolved"), parameter("order", 4)],
+      views.overview,
     ),
   ],
 };

@@ -1,3 +1,5 @@
+import { useUiStore } from "../stores/ui";
+import { bindCesiumTheme } from "./cesiumTheme";
 import { onBeforeUnmount, onMounted, shallowRef } from "vue";
 import {
   Viewer,
@@ -36,6 +38,7 @@ export function useCesium(
   emitStatus: (value: SceneStatus) => void,
   emitMetrics: (value: SceneMetrics) => void,
 ): { context: ReturnType<typeof shallowRef<CesiumContext | null>> } {
+  const ui = useUiStore();
   const context = shallowRef<CesiumContext | null>(null);
   let disposed = false;
   const cleanups = createCleanupStack();
@@ -124,14 +127,13 @@ export function useCesium(
           }),
         );
       setup(ctx);
+      cleanups.add(bindCesiumTheme(viewer, () => ui.theme));
       if (token) {
         if (!imagery)
           void createWorldImageryAsync()
             .then((provider) => {
               if (ctx.alive()) {
-                const layer = viewer.imageryLayers.addImageryProvider(provider);
-                layer.brightness = 0.65;
-                layer.saturation = 0.25;
+                viewer.imageryLayers.addImageryProvider(provider);
               }
             })
             .catch(() => {

@@ -467,7 +467,7 @@ useThree(
   left: 32px;
   top: 112px;
   pointer-events: none;
-  color: #dcece6;
+  color: var(--text);
 }
 .incident-card {
   position: absolute;
@@ -475,9 +475,9 @@ useThree(
   top: 112px;
   width: 260px;
   padding: 14px;
-  color: #dcece6;
-  background: #13231ed9;
-  border: 1px solid #84a99540;
+  color: var(--text);
+  background: var(--glass);
+  border: 1px solid var(--line);
   border-radius: 7px;
   backdrop-filter: blur(12px);
 }
@@ -485,12 +485,12 @@ useThree(
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: #b8d8c8;
+  color: var(--text);
   font-size: 10px;
   cursor: pointer;
 }
 .demo-toggle input {
-  accent-color: #78c49a;
+  accent-color: var(--accent);
 }
 .incident-head,
 .incident-metrics {
@@ -502,41 +502,41 @@ useThree(
   font-size: 12px;
 }
 .incident-head strong {
-  color: #f1c18d;
+  color: var(--warning);
   font-size: 11px;
 }
 .incident-location {
   margin: 10px 0 12px;
-  color: #f0c29c;
+  color: var(--warning);
   font-size: 12px;
 }
 .incident-steps {
   display: flex;
   justify-content: space-between;
   font-size: 10px;
-  color: #688177;
+  color: var(--muted);
 }
 .incident-steps span.active {
-  color: #b8e3c8;
+  color: var(--text);
 }
 .incident-metrics {
   margin-top: 14px;
   padding-top: 10px;
-  border-top: 1px solid #8aa59325;
-  color: #8fa9a0;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
   font-size: 9px;
 }
 .incident-metrics b {
   display: block;
   margin-top: 3px;
-  color: #d5e8dd;
+  color: var(--text);
   font-size: 11px;
   font-weight: 500;
 }
 .campus-info span {
   font-size: 10px;
   letter-spacing: 2px;
-  color: #96b9b0;
+  color: var(--text);
 }
 .campus-info strong {
   display: block;
@@ -546,7 +546,7 @@ useThree(
 }
 .campus-info p {
   font-size: 11px;
-  color: #9baea8;
+  color: var(--muted);
 }
 .campus-actions {
   display: flex;
@@ -555,31 +555,31 @@ useThree(
   margin-top: 14px;
 }
 .campus-actions button {
-  border: 1px solid #577b7066;
-  background: #142d2de8;
-  color: #c7e2d8;
+  border: 1px solid var(--line);
+  background: var(--glass);
+  color: var(--text);
   border-radius: 6px;
   padding: 10px 14px;
   cursor: pointer;
   font-size: 11px;
 }
 .campus-actions button:hover {
-  background: #30534e;
+  background: var(--panel);
 }
 .campus-selection {
   position: absolute;
   right: 22px;
   bottom: 92px;
   text-align: right;
-  color: #9ab4ad;
+  color: var(--muted);
   font-size: 11px;
   pointer-events: none;
 }
 .campus-selection span {
-  color: #ffb887;
+  color: var(--warning);
 }
 .campus-selection span.resolved {
-  color: #9bcfbc;
+  color: var(--text);
 }
 @media (max-width: 650px) {
   .campus-info {

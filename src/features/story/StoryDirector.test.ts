@@ -71,3 +71,62 @@ describe("scenario execution", () => {
     expect(weak.update(4, "high", true, 1, false)).toBe("low");
   });
 });
+
+describe("scenario visual and business closure", () => {
+  for (const [domain, steps] of Object.entries(scripts)) {
+    it(`${domain} restores safe state after playback or repeated skips`, () => {
+      function run(skip: boolean) {
+        const parameters: Record<string, number> = {};
+        const particles: Record<string, boolean> = {};
+        const telemetry: Record<string, number> = {};
+        const incidents: string[] = [];
+        const cameras: string[] = [];
+        const director = new StoryDirector(steps, (step) => {
+          if (step.camera) {
+            expect(
+              [...step.camera.position, ...step.camera.target].every(
+                Number.isFinite,
+              ),
+            ).toBe(true);
+            cameras.push(step.id);
+          }
+          for (const action of step.actions ?? []) {
+            if (action.type === "parameter")
+              parameters[action.key] = action.value;
+            if (action.type === "particle")
+              particles[action.kind] = action.enabled;
+            if (action.type === "telemetry")
+              telemetry[action.metric] = action.value;
+            if (action.type === "incident") incidents.push(action.status);
+          }
+        });
+        if (skip) for (let i = 0; i < steps.length + 2; i++) director.skip();
+        else {
+          director.play();
+          director.advance(director.duration);
+        }
+        expect(incidents).toEqual(["occurred", "ack", "handling", "resolved"]);
+        expect(cameras).toEqual(["ack", "handling", "resolved"]);
+        expect(Object.values(particles).every((enabled) => !enabled)).toBe(
+          true,
+        );
+        expect(director.playing).toBe(false);
+        if (domain === "flood") {
+          expect(parameters.water).toBeLessThan(1);
+          expect(telemetry.water_level).toBeLessThan(4);
+        }
+        if (domain === "fire") {
+          expect(parameters.heat).toBe(0);
+          expect(telemetry.temperature).toBeLessThan(60);
+        }
+        if (domain === "phm") {
+          expect(parameters.order).toBe(4);
+          expect(parameters.explode).toBe(0);
+          expect(telemetry.vibration).toBeLessThan(3);
+        }
+        return { parameters, particles, telemetry, incidents, cameras };
+      }
+      expect(run(true)).toEqual(run(false));
+    });
+  }
+});

@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, reactive, ref } from "vue";
 import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { StoryDirector } from "./StoryDirector";
-import { scripts } from "./scripts";
+import { scripts, overviewCamera } from "./scripts";
 import type { Domain } from "./scripts";
 import type { CameraCommand, Localized, StoryStep } from "../../types/domain";
 import { useCampusStore } from "../../stores/campus";
@@ -39,12 +39,10 @@ function enqueue(action: () => Promise<void>) {
 }
 function execute(step: StoryStep) {
   if (step.camera)
-    camera.value =
-      domain === "phm"
-        ? { position: [8, 6, 8], target: [4, 1, 1] }
-        : domain === "fire"
-          ? { position: [-15, 10, 4], target: [-9, 3, -5] }
-          : { position: [24, 15, 18], target: [9, 0, 0] };
+    camera.value = {
+      position: [...step.camera.position],
+      target: [...step.camera.target],
+    };
   campus.story = domain;
   messages.value.push(step.text);
   for (const action of step.actions ?? []) {
@@ -112,7 +110,10 @@ async function reset() {
   Object.keys(parameters).forEach((key) => delete parameters[key]);
   Object.keys(particles).forEach((key) => delete particles[key]);
   messages.value = [];
-  camera.value = null;
+  camera.value = {
+    position: [...overviewCamera.position],
+    target: [...overviewCamera.target],
+  };
   alarmId.value = "";
   runId.value = crypto.randomUUID();
   repositories.telemetry.reset();
@@ -154,7 +155,9 @@ function skip() {
   <section class="page story-page">
     <div class="page-heading">
       <div>
-        <p class="eyebrow">ATLAS / SCENARIO {{ domain.toUpperCase() }}</p>
+        <p class="eyebrow">
+          ATLAS / {{ t("common.business") }} · {{ domain.toUpperCase() }}
+        </p>
         <h1>{{ t(`story.${domain}`) }}</h1>
       </div>
       <RouterLink to="/dashboard">{{ t("common.overview") }} ↗</RouterLink>

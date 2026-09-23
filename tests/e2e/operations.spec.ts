@@ -61,6 +61,7 @@ test("login, session guard and bilingual dashboard presentation", async ({
   await expect(page).toHaveScreenshot("dashboard.png", {
     mask: [
       page.locator(".summary-strip"),
+      page.locator(".kpi-strip"),
       page.locator(".chart"),
       page.locator(".data-card>strong"),
       page.locator(".alarm-list"),
@@ -214,4 +215,116 @@ test("automatic quality degrades under sustained low frame rate; laboratory reso
   await expect(
     page.getByRole("slider", { name: "Resolution scale", exact: true }),
   ).toHaveValue("1");
+});
+
+test("global themes, compact navigation and persisted preferences", async ({
+  page,
+}, info) => {
+  await login(page);
+  const root = page.locator("html");
+  await expect(root).toHaveAttribute("data-theme", "night");
+  await page.getByRole("button", { name: "Switch color theme" }).click();
+  await expect(root).toHaveAttribute("data-theme", "day");
+  await expect(page.locator(".enterprise-header")).toContainText(
+    "Spatial Visualization Lab",
+  );
+  await expect(page).toHaveScreenshot("dashboard-day.png", {
+    mask: [
+      page.locator(".summary-strip"),
+      page.locator(".kpi-strip"),
+      page.locator(".chart"),
+      page.locator(".alarm-list"),
+    ],
+  });
+  await page
+    .getByRole("button", { name: "Collapse navigation", exact: true })
+    .click();
+  await page.mouse.move(600, 100);
+  const nav = page.locator(".enterprise-nav");
+  await expect(nav).toHaveClass(/collapsed/);
+  await expect(nav).toHaveCSS("width", "64px");
+  await expect(page.locator('a[href^="/lab/"]')).toHaveCount(16);
+  await nav.hover();
+  await expect(nav).not.toHaveClass(/collapsed/);
+  await page.mouse.move(600, 100);
+  await expect(nav).toHaveClass(/collapsed/);
+  await page.locator('a[href="/story/fire"]').focus();
+  await expect(nav).not.toHaveClass(/collapsed/);
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/story\/fire$/);
+  await expect(page.locator("canvas")).toHaveCount(1);
+  await page.mouse.move(700, 100);
+  await page
+    .getByRole("heading", { name: "Fire response", exact: true })
+    .click();
+  await expect(nav).toHaveClass(/collapsed/);
+  await page.getByRole("checkbox", { name: "Automatic quality" }).uncheck();
+  await page
+    .getByRole("combobox", { name: "Quality", exact: true })
+    .selectOption("medium");
+  await expect(page).toHaveScreenshot("story-day-compact.png", {
+    mask: [
+      page.locator("canvas"),
+      page.locator(".story-overlay strong"),
+      page.locator(".story-controls>span").last(),
+    ],
+  });
+  for (let i = 0; i < 4; i++)
+    await page.getByRole("button", { name: "Next stage", exact: true }).click();
+  await page.waitForTimeout(3200);
+  await evidence(page, info, "fire-particles-day");
+  await page.locator("canvas").evaluate((canvas) => {
+    canvas.dataset.themeProbe = "retained";
+  });
+  await page.getByRole("button", { name: "Switch color theme" }).click();
+  await expect(root).toHaveAttribute("data-theme", "night");
+  await expect(page.locator("canvas")).toHaveAttribute(
+    "data-theme-probe",
+    "retained",
+  );
+  await page.waitForTimeout(2000);
+  await evidence(page, info, "fire-particles-night");
+  await page.getByRole("button", { name: "Switch color theme" }).click();
+  await page.reload();
+  await expect(page).toHaveURL(/login/);
+  await expect(root).toHaveAttribute("data-theme", "day");
+  await expect(page).toHaveScreenshot("login-day.png");
+  await page
+    .getByRole("button", { name: "Enter operations center", exact: false })
+    .click();
+  await expect(nav).toHaveClass(/collapsed/);
+  await page
+    .getByRole("button", { name: "Expand navigation", exact: true })
+    .click();
+  await expect(nav).not.toHaveClass(/collapsed/);
+  await page.setViewportSize({ width: 1100, height: 700 });
+  const scrollable = await nav.evaluate(
+    (element) => element.scrollHeight > element.clientHeight,
+  );
+  expect(scrollable).toBe(true);
+  await page.locator('a[href="/lab/stress"]').scrollIntoViewIfNeeded();
+  await expect(page.locator('a[href="/lab/stress"]')).toBeVisible();
+  await page.locator('a[href="/lab/campus"]').click();
+  await expect(page.locator("canvas")).toHaveCount(1);
+  await expect(
+    page.getByRole("checkbox", { name: "Night mode", exact: true }),
+  ).not.toBeChecked();
+  await page.getByRole("button", { name: "Switch color theme" }).click();
+  await expect(
+    page.getByRole("checkbox", { name: "Night mode", exact: true }),
+  ).toBeChecked();
+  await page.locator('a[href="/lab/flood"]').click();
+  await expect(page.locator("canvas")).toHaveCount(1);
+  await page.getByRole("button", { name: "Switch color theme" }).click();
+  await expect(root).toHaveAttribute("data-theme", "day");
+  await evidence(page, info, "cesium-day");
+  await expect(page).toHaveScreenshot("lab-day.png", {
+    mask: [
+      page.locator("canvas"),
+      page.locator(".statusbar"),
+      page.locator(".resource-bar"),
+      page.locator(".analysis-card"),
+    ],
+  });
+  await expect(page.locator('[role="alert"]')).toHaveCount(0);
 });

@@ -1,5 +1,12 @@
 export default {
   common: {
+    day: "白天",
+    night: "夜间",
+    toggleTheme: "切换明暗主题",
+    expandNav: "展开导航",
+    collapseNav: "折叠导航",
+    toggleNav: "显示或隐藏导航",
+
     center: "空间可视化实验室",
     overview: "总览驾驶舱",
     business: "业务演示",
@@ -38,6 +45,21 @@ export default {
     note: "演示会话不需要密码，刷新页面后重新登录。",
   },
   dashboard: {
+    live: "实时监测",
+    time: "时间",
+    count: "数量 / 台",
+    events: "告警 / 次",
+    threshold: "警戒线",
+    available: "在线",
+    unavailable: "离线 / 异常",
+    stage: "演示阶段",
+    next: "下一讲解",
+    telemetryNote: "最近两分钟 · 实时遥测",
+    alarmNote: "10 秒窗口 · 告警发生次数",
+    coverage: "区域覆盖",
+    welcome: "欢迎进入 ATLAS",
+    journey: "01 / 感知　02 / 洞察　03 / 响应",
+
     title: "运营态势总览",
     subtitle: "连接设备、空间与事件的统一视图",
     alarms: "告警趋势",

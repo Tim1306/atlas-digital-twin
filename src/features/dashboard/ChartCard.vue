@@ -3,6 +3,8 @@ import { onMounted, onBeforeUnmount, ref, watch } from "vue";
 import * as echarts from "echarts/core";
 import { LineChart, PieChart, BarChart } from "echarts/charts";
 import {
+  LegendComponent,
+  GraphicComponent,
   TooltipComponent,
   GridComponent,
   MarkLineComponent,
@@ -13,6 +15,8 @@ echarts.use([
   LineChart,
   PieChart,
   BarChart,
+  LegendComponent,
+  GraphicComponent,
   TooltipComponent,
   GridComponent,
   MarkLineComponent,

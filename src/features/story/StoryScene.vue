@@ -4,8 +4,10 @@ import * as THREE from "three";
 import { useThree } from "../../hooks/useThree";
 import { setupBloom } from "../../scenes/three/bloom";
 import { explodeVertex, explodeFragment } from "../../shaders/three";
-import { box, person, fireEngine, pump } from "./assets";
-import { createParticles } from "./particles";
+import { box, person, fireEngine, pump, campusEnvironment } from "./assets";
+import { batchEnvironment } from "./staticGeometry";
+import { createFloodWater } from "./water";
+import { createLayeredParticles } from "./particles";
 import { qualityProfiles, QualitySampler } from "./quality";
 import { useUiStore } from "../../stores/ui";
 import type { CameraCommand } from "../../types/domain";
@@ -25,51 +27,38 @@ useThree(
   (ctx) => {
     const { scene, camera, controls, renderer } = ctx;
     scene.background = new THREE.Color("#101e21");
-    camera.position.set(24, 21, 28);
-    controls.target.set(0, 0, 0);
+    scene.fog = new THREE.FogExp2("#182d3e", 0.008);
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    camera.position.set(28, 25, 32);
+    controls.target.set(0, 1, 0);
+    controls.maxPolarAngle = Math.PI * 0.47;
+    controls.minDistance = 8;
+    controls.maxDistance = 65;
     scene.add(new THREE.HemisphereLight(0xcde7ef, 0x263d2c, 2));
     const sun = new THREE.DirectionalLight(0xffedcb, 3);
     sun.position.set(12, 25, 8);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.left = sun.shadow.camera.bottom = -23;
+    sun.shadow.camera.right = sun.shadow.camera.top = 23;
+    sun.shadow.camera.far = 80;
+    sun.shadow.normalBias = 0.045;
+    sun.shadow.bias = -0.0003;
     scene.add(sun);
-    scene.add(
-      box(34, 0.3, 26, 0x263b36, 0, -0.2),
-      new THREE.GridHelper(34, 34, 0x39574b, 0x2c443b),
-    );
-    for (let i = 0; i < 6; i++) {
-      const x = ((i % 3) - 1) * 9;
-      const z = i < 3 ? -5 : 5;
-      const h = 3 + (i % 3);
-      scene.add(box(5, h, 4, 0x456369, x, h / 2, z));
-      for (let floor = 0; floor < h; floor++)
-        for (let col = 0; col < 4; col++)
-          scene.add(
-            box(
-              0.7,
-              0.55,
-              0.03,
-              0x82b9b3,
-              x - 1.7 + col * 1.1,
-              floor + 0.6,
-              z + 2.02,
-            ),
-          );
-      scene.add(box(5.2, 0.18, 4.2, 0x8b9e94, x, h + 0.1, z));
-    }
-    scene.add(box(32, 0.03, 2.3, 0x344146, 0, 0.02, 0));
-    const water = new THREE.Mesh(
-      new THREE.BoxGeometry(29, 1, 21),
-      new THREE.MeshStandardMaterial({
-        color: 0x348aa1,
-        transparent: true,
-        opacity: 0.4,
-        roughness: 0.15,
-      }),
-    );
-    water.position.y = -1;
+    ctx.addCleanup(() => sun.dispose());
+    scene.add(batchEnvironment(campusEnvironment()));
+    const floodWater = createFloodWater();
+    const water = floodWater.group;
+    water.position.y = -0.4;
     water.visible = props.domain === "flood";
     scene.add(water);
+    const channel = box(2.8, 0.08, 24, 0x49899d, 16, -0.02);
+    channel.material.transparent = true;
+    channel.material.opacity = 0.65;
+    scene.add(channel);
+    for (const z of [-1.9, 1.9])
+      scene.add(box(0.55, 2.7, 0.5, 0xa7b5b6, 14, 1.35, z));
+    scene.add(box(0.65, 0.35, 4.4, 0xc2ccca, 14, 2.7));
     const gate = box(0.25, 1.8, 3, 0xc2a467, 14, 0.9, 0);
     scene.add(gate);
     const machinery = pump();
@@ -77,45 +66,64 @@ useThree(
     machinery.scale.setScalar(2);
     scene.add(machinery);
     const crew = person(props.domain === "fire" ? "firefighter" : "worker");
-    crew.position.set(-4, 0.1, 1.5);
+    crew.position.set(
+      props.domain === "phm" ? 2.6 : -6.5,
+      0.1,
+      props.domain === "phm" ? 0.2 : -1.8,
+    );
     scene.add(crew);
     const operator = person("operator");
     operator.position.set(6, 0.1, 2);
     scene.add(operator);
     const truck = fireEngine();
     truck.position.set(15, 0.1, 0);
+    truck.rotation.y = -Math.PI / 2;
     scene.add(truck);
     const particles = {
-      rain: createParticles("rain"),
-      fire: createParticles("fire"),
-      smoke: createParticles("smoke"),
-      water: createParticles("water"),
+      rain: createLayeredParticles("rain"),
+      fire: createLayeredParticles("fire"),
+      smoke: createLayeredParticles("smoke"),
+      water: createLayeredParticles("water"),
     };
-    particles.fire.position.set(-9, 3, -5);
-    particles.smoke.position.copy(particles.fire.position);
-    particles.water.position.set(
-      props.domain === "flood" ? 12 : -11,
-      1,
+    particles.fire.group.position.set(-9, 2.7, -3.8);
+    particles.smoke.group.position.copy(particles.fire.group.position);
+    particles.water.group.position.set(
+      props.domain === "flood" ? 14.2 : -11,
+      props.domain === "flood" ? -0.1 : 1,
       props.domain === "flood" ? 0 : -4,
     );
-    if (props.domain === "flood") particles.water.rotation.y = Math.PI;
-    Object.values(particles).forEach((p) => scene.add(p));
+    if (props.domain === "flood") particles.water.group.scale.x = 0.43;
+    Object.values(particles).forEach((p) => scene.add(p.group));
+    const firelight = new THREE.PointLight(0xff8637, 0, 14, 2);
+    firelight.position.set(-9, 4, -3);
+    scene.add(firelight);
     const hot = box(5.1, 3.1, 4.1, 0xeb572a, -9, 1.5, -5);
     const hotMaterial = hot.material;
     hotMaterial.transparent = true;
-    hotMaterial.opacity = 0.25;
+    hotMaterial.opacity = 0.08;
+    hotMaterial.depthWrite = false;
+    hotMaterial.emissive.set(0xe66427);
+    hotMaterial.emissiveIntensity = 0.3;
     scene.add(hot);
     const explodeParts: THREE.ShaderMaterial[] = [];
     if (props.domain === "phm") {
       machinery.children.forEach((part, i) => {
         if (!(part instanceof THREE.Mesh)) return;
         part.material.dispose();
+        // 位移转入零件局部空间，旋转圆柱仍沿装配轴展开。
+        const direction = new THREE.Vector3(
+          i === 0 ? 0 : (i - 2) * 0.25,
+          0,
+          0,
+        ).applyQuaternion(part.quaternion.clone().invert());
         const mat = new THREE.ShaderMaterial({
           vertexShader: explodeVertex,
           fragmentShader: explodeFragment,
           uniforms: {
             uAmount: { value: 0 },
-            uDirection: { value: new THREE.Vector3(i - 1.5, 0, 0) },
+            uDirection: {
+              value: direction,
+            },
             uColor: { value: new THREE.Color(i === 1 ? 0xe4b765 : 0x75b6a2) },
             uSelected: { value: 0 },
           },
@@ -126,12 +134,23 @@ useThree(
     }
     setupBloom(ctx, {
       enabled: () => qualityProfiles[ui.quality].bloom,
-      threshold: () => 0.9,
+      threshold: () => 1.1,
       radius: () => 1.5,
-      strength: () => 0.35,
+      strength: () => (ui.theme === "day" ? 0.12 : 0.26),
     });
     let profile = "";
     let view: CameraCommand | null = null;
+    let cameraElapsed = 0;
+    let cameraMoving = false;
+    const cameraStart = new THREE.Vector3();
+    const targetStart = new THREE.Vector3();
+    const cameraEnd = new THREE.Vector3(28, 25, 32);
+    const targetEnd = new THREE.Vector3(0, 1, 0);
+    const stopCamera = () => {
+      cameraMoving = false;
+    };
+    controls.addEventListener("start", stopCamera);
+    ctx.addCleanup(() => controls.removeEventListener("start", stopCamera));
     ctx.onFrame((time, delta) => {
       ui.quality = sampler.update(
         delta,
@@ -146,10 +165,14 @@ useThree(
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, q.ratio));
         renderer.setSize(ctx.width, ctx.height);
         renderer.shadowMap.enabled = q.shadows;
-        Object.values(particles).forEach((p) =>
-          p.geometry.setDrawRange(0, q.particles),
-        );
       }
+      if (water.visible) floodWater.update(time);
+      firelight.intensity = THREE.MathUtils.damp(
+        firelight.intensity,
+        props.particles.fire ? 24 + Math.sin(time * 13) * 5 : 0,
+        3,
+        delta,
+      );
       water.position.y = THREE.MathUtils.damp(
         water.position.y,
         (props.parameters.water ?? 0) * 0.35 - 0.5,
@@ -180,21 +203,23 @@ useThree(
         );
       });
       for (const [key, p] of Object.entries(particles)) {
-        p.visible = props.particles[key] ?? false;
-        p.material.uniforms.time.value = time;
+        p.update(time, delta, props.particles[key] ?? false, q.particles);
       }
       if (props.camera !== view) {
         view = props.camera;
+        cameraStart.copy(camera.position);
+        targetStart.copy(controls.target);
+        cameraEnd.set(...(view?.position ?? [28, 25, 32]));
+        targetEnd.set(...(view?.target ?? [0, 1, 0]));
+        cameraElapsed = 0;
+        cameraMoving = true;
       }
-      if (view) {
-        camera.position.lerp(
-          new THREE.Vector3(...view.position),
-          Math.min(1, delta * 1.5),
-        );
-        controls.target.lerp(
-          new THREE.Vector3(...view.target),
-          Math.min(1, delta * 1.5),
-        );
+      if (cameraMoving) {
+        cameraElapsed = Math.min(1, cameraElapsed + delta / 2.8);
+        const ease = cameraElapsed * cameraElapsed * (3 - 2 * cameraElapsed);
+        camera.position.lerpVectors(cameraStart, cameraEnd, ease);
+        controls.target.lerpVectors(targetStart, targetEnd, ease);
+        if (cameraElapsed === 1) cameraMoving = false;
       }
     });
   },

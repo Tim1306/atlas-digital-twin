@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useLabText } from "../i18n/labText";
 const L = useLabText();
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import {
   Code2,
   ChevronRight,
@@ -26,12 +26,28 @@ import LoadingSkeleton from "./error/LoadingSkeleton.vue";
 import { sceneComponent } from "../config/sceneComponents";
 import { useRoute } from "vue-router";
 import { storeToRefs } from "pinia";
+import { useUiStore } from "../stores/ui";
 import { useSceneStore } from "../stores/scene";
 const route = useRoute();
 const active = computed(() => route.params.scene as SceneId);
 const sceneStore = useSceneStore();
 sceneStore.initialize(active.value);
 const { params, metrics, status, coords, result } = storeToRefs(sceneStore);
+const ui = useUiStore();
+watch(
+  () => ui.theme,
+  (theme) => {
+    if (active.value === "campus") params.value.night = theme === "night";
+  },
+  { immediate: true },
+);
+watch(
+  () => params.value.night,
+  (night) => {
+    if (active.value === "campus" && Boolean(night) !== (ui.theme === "night"))
+      ui.toggleTheme();
+  },
+);
 const definition = computed(() => sceneById(active.value));
 
 const current = computed(() => sceneComponent(definition.value));

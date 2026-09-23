@@ -29,6 +29,14 @@ onBeforeUnmount(() => {
 });
 const ui = useUiStore();
 const auth = useAuthStore();
+const navPreview = ref(false);
+watch(
+  () => ui.theme,
+  (value) => {
+    document.documentElement.dataset.theme = value;
+  },
+  { immediate: true },
+);
 watch(
   () => ui.language,
   (value) => {
@@ -73,11 +81,51 @@ async function fullscreen() {
 </script>
 <template>
   <div class="enterprise-shell">
-    <aside v-if="ui.sidebar && auth.role" class="enterprise-nav">
-      <h2>
-        ATLAS <small>{{ t("common.center") }}</small>
-      </h2>
-      <RouterLink to="/dashboard">{{ t("common.overview") }}</RouterLink>
+    <aside
+      v-if="ui.sidebar && auth.role"
+      id="enterprise-navigation"
+      class="enterprise-nav"
+      :class="{ collapsed: ui.navCollapsed && !navPreview }"
+      :aria-label="t('common.center')"
+      @mouseenter="navPreview = ui.navCollapsed"
+      @mouseleave="navPreview = false"
+      @focusin="
+        ($event.target as HTMLElement).closest('a') &&
+        (navPreview = ui.navCollapsed)
+      "
+      @focusout="
+        !($event.currentTarget as HTMLElement).contains(
+          $event.relatedTarget as Node,
+        ) && (navPreview = false)
+      "
+    >
+      <div class="nav-brand-row">
+        <span class="brand-monogram" aria-hidden="true">A<span>T</span></span>
+        <h2>
+          ATLAS <small>{{ t("common.center") }}</small>
+        </h2>
+      </div>
+      <button
+        class="nav-collapse"
+        :aria-expanded="!ui.navCollapsed"
+        aria-controls="enterprise-navigation"
+        :aria-label="
+          t(ui.navCollapsed ? 'common.expandNav' : 'common.collapseNav')
+        "
+        @click="
+          ui.toggleNav();
+          navPreview = false;
+        "
+      >
+        <span aria-hidden="true">{{ ui.navCollapsed ? "»" : "«" }}</span>
+        <span class="nav-label">{{
+          t(ui.navCollapsed ? "common.expandNav" : "common.collapseNav")
+        }}</span>
+      </button>
+      <RouterLink to="/dashboard" :title="t('common.overview')"
+        ><i class="nav-dot" aria-hidden="true"></i
+        ><span class="nav-label">{{ t("common.overview") }}</span></RouterLink
+      >
       <h4>{{ t("common.business") }}</h4>
       <RouterLink
         v-for="item in [
@@ -87,7 +135,9 @@ async function fullscreen() {
         ]"
         :key="item[0]"
         :to="`/story/${item[0]}`"
-        >{{ t(`story.${item[0]}`) }}</RouterLink
+        :title="t(`story.${item[0]}`)"
+        ><i class="nav-dot" aria-hidden="true"></i
+        ><span class="nav-label">{{ t(`story.${item[0]}`) }}</span></RouterLink
       >
       <h4>{{ t("common.lab") }}</h4>
       <section v-for="group in groups" :key="group.title">
@@ -96,15 +146,34 @@ async function fullscreen() {
           v-for="scene in group.items"
           :key="scene.id"
           :to="`/lab/${scene.id}`"
-          >{{ L(scene.title) }}</RouterLink
+          :title="L(scene.title)"
+          ><i class="nav-dot" aria-hidden="true"></i
+          ><span class="nav-label">{{ L(scene.title) }}</span></RouterLink
         >
       </section>
     </aside>
     <div class="enterprise-main">
       <header class="enterprise-header">
-        <button @click="ui.sidebar = !ui.sidebar">☰</button
+        <button
+          :aria-label="t('common.toggleNav')"
+          :aria-expanded="ui.sidebar"
+          aria-controls="enterprise-navigation"
+          @click="ui.sidebar = !ui.sidebar"
+        >
+          ☰</button
         ><span>ATLAS / {{ t("common.center") }}</span>
         <div class="header-actions">
+          <button
+            class="theme-toggle"
+            :aria-label="t('common.toggleTheme')"
+            :title="t(ui.theme === 'night' ? 'common.day' : 'common.night')"
+            @click="ui.toggleTheme()"
+          >
+            <span aria-hidden="true">{{
+              ui.theme === "night" ? "☾" : "☀"
+            }}</span>
+            {{ t(`common.${ui.theme}`) }}
+          </button>
           <button @click="ui.toggleLanguage()">
             {{ ui.language === "zh" ? "English" : "中文" }}</button
           ><button @click="fullscreen">{{ t("common.fullscreen") }}</button

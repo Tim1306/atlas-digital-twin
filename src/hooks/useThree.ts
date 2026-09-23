@@ -1,5 +1,7 @@
 import { onBeforeUnmount, onMounted, shallowRef } from "vue";
 import * as THREE from "three";
+import { useUiStore } from "../stores/ui";
+import { bindThreeTheme } from "./threeTheme";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { createCleanupStack } from "../utils/cleanup";
 import { disposeThreeScene } from "../utils/threeResources";
@@ -21,6 +23,7 @@ export function useThree(
   metrics: (value: SceneMetrics) => void,
   failure: (message: string) => void,
 ): { context: ReturnType<typeof shallowRef<ThreeContext | null>> } {
+  const ui = useUiStore();
   const context = shallowRef<ThreeContext | null>(null);
   const cleanups = createCleanupStack();
   let raf = 0;
@@ -76,6 +79,7 @@ export function useThree(
       resize.observe(container.value);
       cleanups.add(() => resize.disconnect());
       setup(ctx);
+      const updateTheme = bindThreeTheme(ctx, () => ui.theme);
       let previous = performance.now(),
         sample = previous,
         frames = 0,
@@ -96,6 +100,7 @@ export function useThree(
           elapsed += delta;
           renderer.info.reset();
           callbacks.forEach((cb) => cb(elapsed, delta));
+          updateTheme(delta);
           controls.update();
           if (ctx.render) ctx.render();
           else renderer.render(scene, camera);

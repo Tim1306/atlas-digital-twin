@@ -24,7 +24,7 @@ function login() {
     <div class="login-art">
       <div class="orbital o1"></div>
       <div class="orbital o2"></div>
-      <p class="eyebrow">ATLAS / CONNECTED CAMPUS</p>
+      <p class="eyebrow">ATLAS / {{ t("common.center") }}</p>
       <h1>{{ t("login.title") }}</h1>
       <p>{{ t("login.subtitle") }}</p>
       <div class="city-silhouette">
@@ -34,10 +34,10 @@ function login() {
           :style="{ height: `${35 + ((n * 37) % 120)}px` }"
         ></i>
       </div>
-      <small>01 / SENSE　02 / UNDERSTAND　03 / RESPOND</small>
+      <small>{{ t("dashboard.journey") }}</small>
     </div>
     <form class="login-form" @submit.prevent="login">
-      <p class="eyebrow">WELCOME TO ATLAS</p>
+      <p class="eyebrow">{{ t("dashboard.welcome") }}</p>
       <h2>{{ t("common.center") }}</h2>
       <p>{{ t("login.select") }}</p>
       <label
