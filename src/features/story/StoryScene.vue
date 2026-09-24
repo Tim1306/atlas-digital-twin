@@ -6,6 +6,7 @@ import { setupBloom } from "../../scenes/three/bloom";
 import { explodeVertex, explodeFragment } from "../../shaders/three";
 import { box, person, fireEngine, pump, campusEnvironment } from "./assets";
 import { batchEnvironment } from "./staticGeometry";
+import { createFloodSite } from "./floodSite";
 import { createFloodWater } from "./water";
 import { createLayeredParticles } from "./particles";
 import { qualityProfiles, QualitySampler } from "./quality";
@@ -52,18 +53,49 @@ useThree(
     water.position.y = -0.4;
     water.visible = props.domain === "flood";
     scene.add(water);
+    const floodSite = props.domain === "flood" ? createFloodSite() : null;
+    if (floodSite) {
+      scene.add(floodSite.group);
+      ctx.addCleanup(() => floodSite.dispose());
+      water.scale.set(4.4 / 29, 1, 6.8 / 21);
+      water.position.set(11, 0.1, 0);
+    }
     const channel = box(2.8, 0.08, 24, 0x49899d, 16, -0.02);
     channel.material.transparent = true;
     channel.material.opacity = 0.65;
     scene.add(channel);
     for (const z of [-1.9, 1.9])
-      scene.add(box(0.55, 2.7, 0.5, 0xa7b5b6, 14, 1.35, z));
-    scene.add(box(0.65, 0.35, 4.4, 0xc2ccca, 14, 2.7));
-    const gate = box(0.25, 1.8, 3, 0xc2a467, 14, 0.9, 0);
+      scene.add(
+        box(
+          0.55,
+          props.domain === "flood" ? 1.4 : 2.7,
+          0.5,
+          0xa7b5b6,
+          14,
+          props.domain === "flood" ? 0.7 : 1.35,
+          z,
+        ),
+      );
+    scene.add(
+      box(0.65, 0.2, 4.4, 0xc2ccca, 14, props.domain === "flood" ? 1.4 : 2.7),
+    );
+    const gate = box(
+      0.25,
+      props.domain === "flood" ? 0.7 : 1.8,
+      3,
+      0xc2a467,
+      14,
+      0.9,
+      0,
+    );
     scene.add(gate);
     const machinery = pump();
-    machinery.position.set(4, 0.3, 1);
-    machinery.scale.setScalar(2);
+    machinery.position.set(
+      props.domain === "flood" ? 11 : 4,
+      0.3,
+      props.domain === "flood" ? -1.3 : 1,
+    );
+    machinery.scale.setScalar(props.domain === "flood" ? 0.85 : 2);
     scene.add(machinery);
     const crew = person(props.domain === "fire" ? "firefighter" : "worker");
     crew.position.set(
@@ -167,6 +199,11 @@ useThree(
         renderer.shadowMap.enabled = q.shadows;
       }
       if (water.visible) floodWater.update(time);
+      floodSite?.update(
+        time,
+        props.parameters.waterLevel ?? 2.8,
+        props.particles.water ?? false,
+      );
       firelight.intensity = THREE.MathUtils.damp(
         firelight.intensity,
         props.particles.fire ? 24 + Math.sin(time * 13) * 5 : 0,
@@ -175,13 +212,16 @@ useThree(
       );
       water.position.y = THREE.MathUtils.damp(
         water.position.y,
-        (props.parameters.water ?? 0) * 0.35 - 0.5,
+        props.domain === "flood"
+          ? (props.parameters.waterLevel ?? 2.8) * 0.22
+          : (props.parameters.water ?? 0) * 0.35 - 0.5,
         2,
         delta,
       );
       gate.position.y = THREE.MathUtils.damp(
         gate.position.y,
-        0.9 + (props.parameters.gate ?? 0) * 2,
+        (props.domain === "flood" ? 0.4 : 0.9) +
+          (props.parameters.gate ?? 0) * (props.domain === "flood" ? 0.7 : 2),
         2,
         delta,
       );

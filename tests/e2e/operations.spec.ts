@@ -100,9 +100,13 @@ for (const [domain, title] of [
         page.locator("canvas"),
         page.locator(".story-overlay strong"),
         page.locator(".story-overlay p").last(),
-        page.locator(".story-controls>span").last(),
+        page.locator(".story-settings>span").last(),
       ],
     });
+    if (domain === "flood")
+      await page
+        .getByRole("button", { name: "Presentation settings", exact: true })
+        .click();
     await page
       .getByRole("combobox", { name: "Scenario time", exact: true })
       .selectOption("2");
@@ -200,6 +204,9 @@ test("automatic quality degrades under sustained low frame rate; laboratory reso
     window.cancelAnimationFrame = (id: number) => window.clearTimeout(id);
   });
   await login(page, "admin", "/story/flood");
+  await page
+    .getByRole("button", { name: "Presentation settings", exact: true })
+    .click();
   await expect(
     page.getByRole("combobox", { name: "Quality", exact: true }),
   ).toHaveValue("low", { timeout: 20000 });
@@ -266,7 +273,7 @@ test("global themes, compact navigation and persisted preferences", async ({
     mask: [
       page.locator("canvas"),
       page.locator(".story-overlay strong"),
-      page.locator(".story-controls>span").last(),
+      page.locator(".story-settings>span").last(),
     ],
   });
   for (let i = 0; i < 4; i++)
@@ -327,4 +334,58 @@ test("global themes, compact navigation and persisted preferences", async ({
     ],
   });
   await expect(page.locator('[role="alert"]')).toHaveCount(0);
+});
+
+test("manual flood response waits for acknowledgement, drainage and recovery", async ({
+  page,
+}, info) => {
+  await login(page, "operator", "/story/flood");
+  await page
+    .getByRole("checkbox", { name: "Manual response", exact: true })
+    .check();
+  await expect(
+    page.getByRole("button", { name: "Next stage", exact: true }),
+  ).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "Presentation settings", exact: true })
+    .click();
+  await page
+    .getByRole("combobox", { name: "Scenario time", exact: true })
+    .selectOption("2");
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  const acknowledge = page.getByRole("button", {
+    name: "Acknowledge and locate",
+    exact: true,
+  });
+  await expect(acknowledge).toBeEnabled();
+  const stopped = await page.locator("progress").getAttribute("value");
+  await page.waitForTimeout(800);
+  await expect(page.locator("progress")).toHaveAttribute("value", stopped!);
+  await expect(
+    page.getByRole("button", { name: "Play", exact: true }),
+  ).toBeDisabled();
+  await acknowledge.click();
+  const drain = page.getByRole("button", {
+    name: "Start drainage pump",
+    exact: true,
+  });
+  await expect(drain).toBeEnabled();
+  await expect(page.locator(".flood-reading")).toContainText("6.2");
+  await evidence(page, info, "flood-before-drainage");
+  await drain.click();
+  await expect(page.locator(".flood-response dl")).toContainText("Running");
+  const close = page.getByRole("button", {
+    name: "Verify recovery and close",
+    exact: true,
+  });
+  await expect(close).toBeEnabled();
+  await expect(page.locator(".flood-reading")).toContainText("2.4");
+  await close.click();
+  await expect(page.locator(".flood-result")).toContainText("6.2 m → 2.4 m");
+  await expect(page.locator(".flood-response dl")).toContainText("Standby");
+  await expect(page.locator(".timeline li")).toHaveCount(5);
+  await page.getByRole("button", { name: "Reset", exact: true }).click();
+  await expect(page.locator(".review-grid")).toHaveCount(0);
+  await expect(page.locator(".flood-reading")).toContainText("2.8");
+  await expect(page.locator("canvas")).toHaveCount(1);
 });

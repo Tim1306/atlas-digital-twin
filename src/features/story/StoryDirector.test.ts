@@ -112,7 +112,7 @@ describe("scenario visual and business closure", () => {
         );
         expect(director.playing).toBe(false);
         if (domain === "flood") {
-          expect(parameters.water).toBeLessThan(1);
+          expect(parameters.gate).toBe(0);
           expect(telemetry.water_level).toBeLessThan(4);
         }
         if (domain === "fire") {

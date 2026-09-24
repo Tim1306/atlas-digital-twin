@@ -58,6 +58,19 @@ export class MockGenerator {
       status: random() > 0.06 ? "online" : "offline",
       position: { x: random() * 40 - 20, y: 0, z: random() * 30 - 15 },
     }));
+    // 防汛演示监测点与泵在设备台账中保持稳定身份和位置。
+    Object.assign(this.devices[0], {
+      name: "WL-01",
+      status: "online",
+      position: { x: 13, y: 0, z: 2.8 },
+    });
+    Object.assign(this.devices[2], {
+      name: "P-01",
+      zoneId: "zone-1",
+      buildingId: "building-1",
+      status: "online",
+      position: { x: 11, y: 0.3, z: -1.3 },
+    });
   }
   inject(metric: Metric, value: number) {
     if (!metrics.includes(metric) || !Number.isFinite(value) || value < 0)
