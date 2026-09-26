@@ -82,6 +82,8 @@ export default {
     hint5: "按时间查看级别、状态和设备；确认后跟踪处置结果，避免只消除提示。",
   },
   story: {
+    basin: "流域防洪",
+    "district-fire": "片区消防",
     flood: "防汛应急",
     fire: "消防应急",
     phm: "工业设备健康",

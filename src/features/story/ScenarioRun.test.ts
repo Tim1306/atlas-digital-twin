@@ -1,0 +1,73 @@
+import { describe, it, expect } from "vitest";
+import { ScenarioRun } from "./ScenarioRun";
+import { phases, scenarios } from "./scenarios";
+import type { Domain } from "./scenarios";
+describe("business exercise lifecycle", () => {
+  for (const domain of Object.keys(scenarios) as Domain[]) {
+    it(`${domain} completes once with actual timestamps and safe recovery`, () => {
+      let now = 1000;
+      const run = new ScenarioRun(domain, () => now);
+      run.play();
+      run.advance(7);
+      expect(run.phase).toBe("alert");
+      expect(run.peak).toBe(scenarios[domain].peak);
+      run.pause();
+      run.advance(100);
+      expect(run.phase).toBe("alert");
+      now = 8000;
+      run.play();
+      run.advance(50);
+      expect(run.records.map((r) => r.phase)).toEqual(phases);
+      expect(run.value).toBe(scenarios[domain].safe);
+      expect(run.playing).toBe(false);
+      expect(run.records.at(-1)?.at).toBe(8000);
+      run.skip();
+      run.play();
+      expect(run.records).toHaveLength(6);
+    });
+    it(`${domain} waits for each manual decision and rejects bypass`, () => {
+      const run = new ScenarioRun(domain);
+      run.manual = true;
+      run.play();
+      run.advance(100);
+      expect(run.phase).toBe("alert");
+      expect(run.waiting).toBe(true);
+      run.skip();
+      run.play();
+      run.advance(100);
+      expect(run.phase).toBe("alert");
+      run.respond();
+      expect(run.phase).toBe("confirmed");
+      expect(run.waiting).toBe(true);
+      run.respond();
+      expect(run.phase).toBe("handling");
+      expect(run.respond()).toBe(false);
+      run.advance(100);
+      expect(run.phase).toBe("verify");
+      expect(run.value).toBeLessThan(scenarios[domain].threshold);
+      run.respond();
+      expect(run.closed).toBe(true);
+      expect(run.records).toHaveLength(6);
+      run.reset();
+      expect(run.started).toBe(false);
+      expect(run.history).toEqual([]);
+      expect(run.records).toEqual([]);
+      expect(run.value).toBe(scenarios[domain].baseline);
+    });
+  }
+  it("handles speed, skip chronology and invalid deltas", () => {
+    const run = new ScenarioRun("fire");
+    run.play();
+    run.speed = 2;
+    run.advance(2);
+    expect(run.elapsed).toBe(4);
+    run.advance(NaN);
+    run.advance(-1);
+    expect(run.elapsed).toBe(4);
+    run.skip();
+    expect(run.elapsed).toBe(7);
+    expect(run.phase).toBe("alert");
+    run.skip();
+    expect(run.elapsed).toBe(11);
+  });
+});

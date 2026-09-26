@@ -132,6 +132,8 @@ async function fullscreen() {
           ['flood', '防汛应急'],
           ['fire', '消防应急'],
           ['phm', '工业设备健康'],
+          ['basin', '流域防洪'],
+          ['district-fire', '片区消防'],
         ]"
         :key="item[0]"
         :to="`/story/${item[0]}`"

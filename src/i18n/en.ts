@@ -88,6 +88,8 @@ export default {
       "Review severity, status and device in time order. Track resolution after acknowledgment.",
   },
   story: {
+    basin: "Basin flood control",
+    "district-fire": "District fire response",
     flood: "Flood response",
     fire: "Fire response",
     phm: "Equipment health",

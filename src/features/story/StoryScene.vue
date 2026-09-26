@@ -1,270 +1,308 @@
 <script setup lang="ts">
-import { ref } from "vue";
-import * as THREE from "three";
-import { useThree } from "../../hooks/useThree";
-import { setupBloom } from "../../scenes/three/bloom";
-import { explodeVertex, explodeFragment } from "../../shaders/three";
-import { box, person, fireEngine, pump, campusEnvironment } from "./assets";
-import { batchEnvironment } from "./staticGeometry";
-import { createFloodSite } from "./floodSite";
-import { createFloodWater } from "./water";
-import { createLayeredParticles } from "./particles";
-import { qualityProfiles, QualitySampler } from "./quality";
+import { onMounted, onBeforeUnmount, ref } from "vue";
+import * as T from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { disposeThreeScene } from "../../utils/threeResources";
 import { useUiStore } from "../../stores/ui";
-import type { CameraCommand } from "../../types/domain";
-import type { Domain } from "./scripts";
+import { qualityProfiles, QualitySampler } from "./quality";
+import type { Quality } from "./quality";
+import type { Domain, Phase } from "./scenarios";
+import { basinWorld } from "./worlds/basin";
+import { districtFireWorld } from "./worlds/districtFire";
+import { floodWorld } from "./worlds/flood";
+import { fireWorld } from "./worlds/fire";
+import { phmWorld } from "./worlds/phm";
 const props = defineProps<{
   domain: Domain;
-  parameters: Record<string, number>;
-  particles: Record<string, boolean>;
-  camera: CameraCommand | null;
+  phase: Phase;
+  started: boolean;
+  progress: number;
+  value: number;
+  severity: number;
+  quality: Quality;
+  autoQuality: boolean;
+  view: string;
+  viewRevision: number;
+  strategy?: "staged" | "rapid";
+  cutaway?: boolean;
 }>();
-const emit = defineEmits<{ fps: [number]; failure: [string] }>();
-const container = ref<HTMLElement | null>(null);
+const emit = defineEmits<{
+  fps: [number];
+  quality: [Quality];
+  failure: [string];
+  inspect: [string];
+}>();
+const container = ref<HTMLElement | null>(null),
+  ready = ref(false),
+  labels = ref<
+    { id: string; label: string; x: number; y: number; visible: boolean }[]
+  >([]);
 const ui = useUiStore();
-const sampler = new QualitySampler();
-useThree(
-  container,
-  (ctx) => {
-    const { scene, camera, controls, renderer } = ctx;
-    scene.background = new THREE.Color("#101e21");
-    scene.fog = new THREE.FogExp2("#182d3e", 0.008);
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    camera.position.set(28, 25, 32);
-    controls.target.set(0, 1, 0);
-    controls.maxPolarAngle = Math.PI * 0.47;
-    controls.minDistance = 8;
-    controls.maxDistance = 65;
-    scene.add(new THREE.HemisphereLight(0xcde7ef, 0x263d2c, 2));
-    const sun = new THREE.DirectionalLight(0xffedcb, 3);
-    sun.position.set(12, 25, 8);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
-    sun.shadow.camera.left = sun.shadow.camera.bottom = -23;
-    sun.shadow.camera.right = sun.shadow.camera.top = 23;
-    sun.shadow.camera.far = 80;
-    sun.shadow.normalBias = 0.045;
-    sun.shadow.bias = -0.0003;
-    scene.add(sun);
-    ctx.addCleanup(() => sun.dispose());
-    scene.add(batchEnvironment(campusEnvironment()));
-    const floodWater = createFloodWater();
-    const water = floodWater.group;
-    water.position.y = -0.4;
-    water.visible = props.domain === "flood";
-    scene.add(water);
-    const floodSite = props.domain === "flood" ? createFloodSite() : null;
-    if (floodSite) {
-      scene.add(floodSite.group);
-      ctx.addCleanup(() => floodSite.dispose());
-      water.scale.set(4.4 / 29, 1, 6.8 / 21);
-      water.position.set(11, 0.1, 0);
-    }
-    const channel = box(2.8, 0.08, 24, 0x49899d, 16, -0.02);
-    channel.material.transparent = true;
-    channel.material.opacity = 0.65;
-    scene.add(channel);
-    for (const z of [-1.9, 1.9])
-      scene.add(
-        box(
-          0.55,
-          props.domain === "flood" ? 1.4 : 2.7,
-          0.5,
-          0xa7b5b6,
-          14,
-          props.domain === "flood" ? 0.7 : 1.35,
-          z,
-        ),
-      );
-    scene.add(
-      box(0.65, 0.2, 4.4, 0xc2ccca, 14, props.domain === "flood" ? 1.4 : 2.7),
-    );
-    const gate = box(
-      0.25,
-      props.domain === "flood" ? 0.7 : 1.8,
-      3,
-      0xc2a467,
-      14,
-      0.9,
-      0,
-    );
-    scene.add(gate);
-    const machinery = pump();
-    machinery.position.set(
-      props.domain === "flood" ? 11 : 4,
-      0.3,
-      props.domain === "flood" ? -1.3 : 1,
-    );
-    machinery.scale.setScalar(props.domain === "flood" ? 0.85 : 2);
-    scene.add(machinery);
-    const crew = person(props.domain === "fire" ? "firefighter" : "worker");
-    crew.position.set(
-      props.domain === "phm" ? 2.6 : -6.5,
-      0.1,
-      props.domain === "phm" ? 0.2 : -1.8,
-    );
-    scene.add(crew);
-    const operator = person("operator");
-    operator.position.set(6, 0.1, 2);
-    scene.add(operator);
-    const truck = fireEngine();
-    truck.position.set(15, 0.1, 0);
-    truck.rotation.y = -Math.PI / 2;
-    scene.add(truck);
-    const particles = {
-      rain: createLayeredParticles("rain"),
-      fire: createLayeredParticles("fire"),
-      smoke: createLayeredParticles("smoke"),
-      water: createLayeredParticles("water"),
-    };
-    particles.fire.group.position.set(-9, 2.7, -3.8);
-    particles.smoke.group.position.copy(particles.fire.group.position);
-    particles.water.group.position.set(
-      props.domain === "flood" ? 14.2 : -11,
-      props.domain === "flood" ? -0.1 : 1,
-      props.domain === "flood" ? 0 : -4,
-    );
-    if (props.domain === "flood") particles.water.group.scale.x = 0.43;
-    Object.values(particles).forEach((p) => scene.add(p.group));
-    const firelight = new THREE.PointLight(0xff8637, 0, 14, 2);
-    firelight.position.set(-9, 4, -3);
-    scene.add(firelight);
-    const hot = box(5.1, 3.1, 4.1, 0xeb572a, -9, 1.5, -5);
-    const hotMaterial = hot.material;
-    hotMaterial.transparent = true;
-    hotMaterial.opacity = 0.08;
-    hotMaterial.depthWrite = false;
-    hotMaterial.emissive.set(0xe66427);
-    hotMaterial.emissiveIntensity = 0.3;
-    scene.add(hot);
-    const explodeParts: THREE.ShaderMaterial[] = [];
-    if (props.domain === "phm") {
-      machinery.children.forEach((part, i) => {
-        if (!(part instanceof THREE.Mesh)) return;
-        part.material.dispose();
-        // 位移转入零件局部空间，旋转圆柱仍沿装配轴展开。
-        const direction = new THREE.Vector3(
-          i === 0 ? 0 : (i - 2) * 0.25,
-          0,
-          0,
-        ).applyQuaternion(part.quaternion.clone().invert());
-        const mat = new THREE.ShaderMaterial({
-          vertexShader: explodeVertex,
-          fragmentShader: explodeFragment,
-          uniforms: {
-            uAmount: { value: 0 },
-            uDirection: {
-              value: direction,
-            },
-            uColor: { value: new THREE.Color(i === 1 ? 0xe4b765 : 0x75b6a2) },
-            uSelected: { value: 0 },
-          },
-        });
-        part.material = mat;
-        explodeParts.push(mat);
-      });
-    }
-    setupBloom(ctx, {
-      enabled: () => qualityProfiles[ui.quality].bloom,
-      threshold: () => 1.1,
-      radius: () => 1.5,
-      strength: () => (ui.theme === "day" ? 0.12 : 0.26),
+let destroy = () => {};
+onMounted(() => {
+  if (!container.value) return;
+  const host = container.value,
+    cleanups: (() => void)[] = [];
+  destroy = () => {
+    for (const dispose of cleanups.splice(0).reverse()) dispose();
+  };
+  try {
+    const renderer = new T.WebGLRenderer({
+      alpha: true,
+      antialias: true,
+      powerPreference: "high-performance",
     });
-    let profile = "";
-    let view: CameraCommand | null = null;
-    let cameraElapsed = 0;
-    let cameraMoving = false;
-    const cameraStart = new THREE.Vector3();
-    const targetStart = new THREE.Vector3();
-    const cameraEnd = new THREE.Vector3(28, 25, 32);
-    const targetEnd = new THREE.Vector3(0, 1, 0);
-    const stopCamera = () => {
-      cameraMoving = false;
+    cleanups.push(() => {
+      renderer.dispose();
+      renderer.forceContextLoss();
+      renderer.domElement.remove();
+    });
+    renderer.outputColorSpace = T.SRGBColorSpace;
+    renderer.toneMapping = T.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    renderer.shadowMap.type = T.PCFSoftShadowMap;
+    host.prepend(renderer.domElement);
+    const scene = new T.Scene();
+    scene.background = new T.Color(0x081426);
+    scene.fog = new T.FogExp2(0x071323, 0.009);
+    cleanups.push(() => disposeThreeScene(scene));
+    const camera = new T.PerspectiveCamera(43, 1, 0.1, 160);
+    camera.position.set(29, 25, 32);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.target.set(0, 2, 0);
+    controls.minDistance = 12;
+    controls.maxDistance = 110;
+    controls.maxPolarAngle = Math.PI * 0.47;
+    cleanups.push(() => controls.dispose());
+    const hemi = new T.HemisphereLight(0xb7d8ff, 0x121e3c, 2.1);
+    scene.add(hemi);
+    const key = new T.DirectionalLight(0xb0d4ff, 3.5);
+    key.position.set(8, 22, 12);
+    key.castShadow = true;
+    key.shadow.mapSize.set(2048, 2048);
+    key.shadow.camera.left = key.shadow.camera.bottom = -22;
+    key.shadow.camera.right = key.shadow.camera.top = 22;
+    key.shadow.normalBias = 0.04;
+    scene.add(key);
+    cleanups.push(() => key.dispose());
+    const rim = new T.DirectionalLight(
+      props.domain === "fire" ? 0xff8b53 : 0x9179ff,
+      2.5,
+    );
+    rim.position.set(-12, 10, -10);
+    scene.add(rim);
+    const world = {
+      flood: floodWorld,
+      fire: fireWorld,
+      phm: phmWorld,
+      basin: basinWorld,
+      "district-fire": districtFireWorld,
+    }[props.domain]();
+    scene.add(world.group);
+    const stars = new Float32Array(300 * 3);
+    for (let i = 0; i < 300; i++) {
+      stars[i * 3] = Math.sin(i * 12.31) * 55;
+      stars[i * 3 + 1] = 3 + (i % 31) * 0.8;
+      stars[i * 3 + 2] = Math.cos(i * 7.53) * 55;
+    }
+    const dustGeometry = new T.BufferGeometry();
+    dustGeometry.setAttribute("position", new T.BufferAttribute(stars, 3));
+    scene.add(
+      new T.Points(
+        dustGeometry,
+        new T.PointsMaterial({
+          color: 0x6892b6,
+          size: 0.04,
+          transparent: true,
+          opacity: 0.4,
+        }),
+      ),
+    );
+    const composer = new EffectComposer(renderer),
+      renderPass = new RenderPass(scene, camera),
+      bloom = new UnrealBloomPass(new T.Vector2(1, 1), 0.48, 0.65, 1.1),
+      output = new OutputPass();
+    composer.addPass(renderPass);
+    composer.addPass(bloom);
+    composer.addPass(output);
+    cleanups.push(() => {
+      renderPass.dispose();
+      bloom.dispose();
+      output.dispose();
+      composer.dispose();
+    });
+    let width = 1,
+      height = 1,
+      ratio = 1,
+      profile = "";
+    function resize() {
+      width = Math.max(1, host.clientWidth);
+      height = Math.max(1, host.clientHeight);
+      renderer.setSize(width, height);
+      composer.setSize(width, height);
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+    }
+    const observer = new ResizeObserver(resize);
+    observer.observe(host);
+    cleanups.push(() => observer.disconnect());
+    resize();
+    const sampler = new QualitySampler();
+    let raf = 0,
+      previous = performance.now(),
+      elapsed = 0,
+      sampled = 0,
+      frames = 0,
+      lastLabel = 0;
+    let viewRevision = -1,
+      move = 0;
+    const startPosition = new T.Vector3(),
+      startTarget = new T.Vector3(),
+      endPosition = new T.Vector3(),
+      endTarget = new T.Vector3();
+    const stop = () => {
+      move = 1;
     };
-    controls.addEventListener("start", stopCamera);
-    ctx.addCleanup(() => controls.removeEventListener("start", stopCamera));
-    ctx.onFrame((time, delta) => {
-      ui.quality = sampler.update(
-        delta,
-        ui.quality,
-        ui.autoQuality,
-        window.devicePixelRatio,
+    controls.addEventListener("start", stop);
+    cleanups.push(() => controls.removeEventListener("start", stop));
+    const lost = (event: Event) => {
+      event.preventDefault();
+      emit("failure", "WebGL context lost. Reload this scene to retry.");
+    };
+    renderer.domElement.addEventListener("webglcontextlost", lost);
+    cleanups.push(() =>
+      renderer.domElement.removeEventListener("webglcontextlost", lost),
+    );
+    const visibility = () => {
+      previous = performance.now();
+      sampled = 0;
+      frames = 0;
+    };
+    document.addEventListener("visibilitychange", visibility);
+    cleanups.push(() =>
+      document.removeEventListener("visibilitychange", visibility),
+    );
+    function loop(now: number) {
+      raf = requestAnimationFrame(loop);
+      const raw = Math.max(0, (now - previous) / 1000);
+      previous = now;
+      if (document.hidden) return;
+      const delta = Math.min(raw, 0.1);
+      elapsed += delta;
+      const quality = sampler.update(
+        raw,
+        props.quality,
+        props.autoQuality,
+        devicePixelRatio,
         renderer.capabilities.isWebGL2,
       );
-      const q = qualityProfiles[ui.quality];
-      if (profile !== ui.quality) {
-        profile = ui.quality;
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, q.ratio));
-        renderer.setSize(ctx.width, ctx.height);
+      if (quality !== props.quality) emit("quality", quality);
+      const q = qualityProfiles[quality];
+      if (profile !== quality) {
+        profile = quality;
+        ratio = Math.min(devicePixelRatio, q.ratio);
+        renderer.setPixelRatio(ratio);
+        composer.setPixelRatio(ratio);
         renderer.shadowMap.enabled = q.shadows;
+        resize();
       }
-      if (water.visible) floodWater.update(time);
-      floodSite?.update(
-        time,
-        props.parameters.waterLevel ?? 2.8,
-        props.particles.water ?? false,
-      );
-      firelight.intensity = THREE.MathUtils.damp(
-        firelight.intensity,
-        props.particles.fire ? 24 + Math.sin(time * 13) * 5 : 0,
+      hemi.intensity = T.MathUtils.damp(
+        hemi.intensity,
+        ui.theme === "day" ? 3 : 2.1,
         3,
         delta,
       );
-      water.position.y = THREE.MathUtils.damp(
-        water.position.y,
-        props.domain === "flood"
-          ? (props.parameters.waterLevel ?? 2.8) * 0.22
-          : (props.parameters.water ?? 0) * 0.35 - 0.5,
-        2,
+      world.update({
+        phase: props.phase,
+        started: props.started,
+        progress: props.progress,
+        value: props.value,
+        severity: props.severity,
+        time: elapsed,
         delta,
-      );
-      gate.position.y = THREE.MathUtils.damp(
-        gate.position.y,
-        (props.domain === "flood" ? 0.4 : 0.9) +
-          (props.parameters.gate ?? 0) * (props.domain === "flood" ? 0.7 : 2),
-        2,
-        delta,
-      );
-      hot.visible = Boolean(props.parameters.heat);
-      truck.visible = props.domain === "fire";
-      truck.position.x = THREE.MathUtils.damp(
-        truck.position.x,
-        props.parameters.vehicle ? 0 : 15,
-        1,
-        delta,
-      );
-      crew.visible = Boolean(props.parameters.crew);
-      explodeParts.forEach((m) => {
-        m.uniforms.uAmount.value = THREE.MathUtils.damp(
-          Number(m.uniforms.uAmount.value),
-          props.parameters.explode ?? 0,
-          2,
-          delta,
-        );
+        budget: q.particles,
+        strategy: props.strategy,
+        cutaway: props.cutaway,
       });
-      for (const [key, p] of Object.entries(particles)) {
-        p.update(time, delta, props.particles[key] ?? false, q.particles);
+      if (viewRevision !== props.viewRevision) {
+        viewRevision = props.viewRevision;
+        startPosition.copy(camera.position);
+        startTarget.copy(controls.target);
+        move = 0;
+        const anchor = world.anchors.find((a) => a.id === props.view);
+        endTarget.copy(anchor?.position ?? world.focus);
+        if (props.view === "top")
+          endPosition.set(
+            0,
+            props.domain === "basin" || props.domain === "district-fire"
+              ? 65
+              : 46,
+            0.1,
+          );
+        else if (anchor)
+          endPosition.copy(endTarget).add(new T.Vector3(15, 11, 17));
+        else if (props.domain === "basin" || props.domain === "district-fire")
+          endPosition.set(43, 36, 47);
+        else if (props.domain === "phm") endPosition.set(21, 16, 24);
+        else if (props.domain === "fire") endPosition.set(26, 22, 28);
+        else endPosition.set(25, 25, 28);
       }
-      if (props.camera !== view) {
-        view = props.camera;
-        cameraStart.copy(camera.position);
-        targetStart.copy(controls.target);
-        cameraEnd.set(...(view?.position ?? [28, 25, 32]));
-        targetEnd.set(...(view?.target ?? [0, 1, 0]));
-        cameraElapsed = 0;
-        cameraMoving = true;
+      if (move < 1) {
+        move = Math.min(1, move + delta / 1.6);
+        const k = move * move * (3 - 2 * move);
+        camera.position.lerpVectors(startPosition, endPosition, k);
+        controls.target.lerpVectors(startTarget, endTarget, k);
       }
-      if (cameraMoving) {
-        cameraElapsed = Math.min(1, cameraElapsed + delta / 2.8);
-        const ease = cameraElapsed * cameraElapsed * (3 - 2 * cameraElapsed);
-        camera.position.lerpVectors(cameraStart, cameraEnd, ease);
-        controls.target.lerpVectors(targetStart, targetEnd, ease);
-        if (cameraElapsed === 1) cameraMoving = false;
+      controls.update();
+      if (q.bloom) composer.render();
+      else renderer.render(scene, camera);
+      if (elapsed - lastLabel > 0.08) {
+        lastLabel = elapsed;
+        labels.value = world.anchors.map((a) => {
+          const p = a.position.clone().project(camera);
+          return {
+            id: a.id,
+            label: a.label,
+            x: (p.x * 0.5 + 0.5) * width,
+            y: (-0.5 * p.y + 0.5) * height,
+            visible: p.z < 1 && Math.abs(p.x) < 0.94 && Math.abs(p.y) < 0.85,
+          };
+        });
       }
-    });
-  },
-  (m) => emit("fps", m.fps),
-  (message) => emit("failure", message),
-);
+      ready.value = true;
+      sampled += raw;
+      frames++;
+      if (sampled > 0.7) {
+        emit("fps", frames / sampled);
+        sampled = 0;
+        frames = 0;
+      }
+    }
+    cleanups.push(() => cancelAnimationFrame(raf));
+    raf = requestAnimationFrame(loop);
+  } catch (error: unknown) {
+    destroy();
+    emit("failure", error instanceof Error ? error.message : String(error));
+  }
+});
+onBeforeUnmount(() => destroy());
 </script>
-<template><div ref="container" class="story-canvas" /></template>
+<template>
+  <div ref="container" class="ops-canvas" :data-rendered="ready">
+    <button
+      v-for="label in labels"
+      v-show="label.visible"
+      :key="label.id"
+      class="ops-anchor"
+      :style="{ left: label.x + 'px', top: label.y + 'px' }"
+      @click="emit('inspect', label.id)"
+    >
+      <i></i>{{ label.label }}
+    </button>
+  </div>
+</template>

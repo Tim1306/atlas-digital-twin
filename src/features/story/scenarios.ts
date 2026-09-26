@@ -1,0 +1,292 @@
+import type { Localized, Metric } from "../../types/domain";
+export type Domain = "flood" | "fire" | "phm" | "basin" | "district-fire";
+export type Phase =
+  "monitor" | "alert" | "confirmed" | "handling" | "verify" | "closed";
+export const phases: Phase[] = [
+  "monitor",
+  "alert",
+  "confirmed",
+  "handling",
+  "verify",
+  "closed",
+];
+export const words = (zh: string, en: string): Localized => ({ zh, en });
+export const phaseNames: Record<Phase, Localized> = {
+  monitor: words("态势监测", "Monitoring"),
+  alert: words("异常告警", "Alert"),
+  confirmed: words("确认与研判", "Acknowledged"),
+  handling: words("联动处置", "Response"),
+  verify: words("恢复验证", "Verification"),
+  closed: words("事件闭环", "Resolved"),
+};
+interface Scenario {
+  title: Localized;
+  subtitle: Localized;
+  asset: string;
+  deviceId: string;
+  zoneId: string;
+  accent: string;
+  metric: Metric;
+  metricName: Localized;
+  unit: string;
+  baseline: number;
+  peak: number;
+  threshold: number;
+  safe: number;
+  action: Localized;
+  owner: Localized;
+  outcome: Localized;
+  narration: Record<Phase, Localized>;
+}
+export const scenarios: Record<Domain, Scenario> = {
+  flood: {
+    title: words("防汛 · 水域调度", "Flood · Water command"),
+    subtitle: words(
+      "暴雨入流 / 水位预警 / 泵闸协同",
+      "Storm inflow / Level alert / Pump & gate coordination",
+    ),
+    asset: "HYDRO / R-01",
+    deviceId: "device-1",
+    zoneId: "zone-1",
+    accent: "#54e7ef",
+    metric: "water_level",
+    metricName: words("调蓄池水位", "Reservoir level"),
+    unit: "m",
+    baseline: 1.2,
+    peak: 4.8,
+    threshold: 3.5,
+    safe: 1.4,
+    action: words("执行泵闸联动", "Activate pumps and gates"),
+    owner: words("防汛值班组", "Flood response team"),
+    outcome: words(
+      "水位恢复安全区间，泵闸复位，巡检确认无新增积水。",
+      "Safe level restored; pumps and gates reset, inspection confirms no new flooding.",
+    ),
+    narration: {
+      monitor: words(
+        "暴雨入流正在增加，监测调蓄池与下游排水通道。",
+        "Storm inflow is increasing. Monitor the reservoir and downstream channel.",
+      ),
+      alert: words(
+        "水位越过警戒线，调蓄能力不足；形成一条待确认事件。",
+        "Water crosses the warning level. A capacity-risk incident awaits acknowledgement.",
+      ),
+      confirmed: words(
+        "值班组确认风险，选定三台排水泵与泄水闸作为联动对象。",
+        "Risk acknowledged. Three pumps and the discharge gate are selected for response.",
+      ),
+      handling: words(
+        "闸门提升、泵组投入运行，流向指示展示积水向下游排出。",
+        "Gates lift and pumps engage. Flow traces show discharge into the downstream channel.",
+      ),
+      verify: words(
+        "水位已回落，核验泵组停止、闸门复位和安全水位。",
+        "The level has fallen. Verify pump shutdown, gate reset and safe water level.",
+      ),
+      closed: words(
+        "防汛事件关闭，保存本轮水位曲线和处置记录。",
+        "Flood incident closed. Level history and response records are retained for review.",
+      ),
+    },
+  },
+  fire: {
+    title: words("消防 · 应急指挥", "Fire · Emergency command"),
+    subtitle: words(
+      "烟温复合告警 / 分区联动 / 疏散复核",
+      "Heat & smoke alert / Zoned suppression / Evacuation check",
+    ),
+    asset: "LOGISTICS / F-03",
+    deviceId: "device-7",
+    zoneId: "zone-3",
+    accent: "#ffac6b",
+    metric: "temperature",
+    metricName: words("热点温度", "Hotspot temperature"),
+    unit: "°C",
+    baseline: 28,
+    peak: 108,
+    threshold: 60,
+    safe: 32,
+    action: words("启动消防联动", "Activate fire response"),
+    owner: words("消防应急班组", "Fire response crew"),
+    outcome: words(
+      "火源已熄灭，24 人到达集合点，烟温复核通过。",
+      "Flames extinguished; 24 people at assembly point; smoke and heat checks passed.",
+    ),
+    narration: {
+      monitor: words(
+        "物流中心正常运行，楼层烟温探测器持续巡检。",
+        "The logistics hub is operating normally; floor sensors monitor heat and smoke.",
+      ),
+      alert: words(
+        "二层库区出现烟温异常，锁定热点并显示危险区域。",
+        "Heat and smoke detected on level 2. The hotspot and hazard zone are located.",
+      ),
+      confirmed: words(
+        "确认火情，隔离风险分区；疏散路线与消防通道已标明。",
+        "Incident acknowledged; hazard zone isolated. Evacuation and response routes are highlighted.",
+      ),
+      handling: words(
+        "喷淋投入、消防车沿通道到场，人员沿安全路线撤离。",
+        "Sprinklers engage, the fire engine arrives and occupants follow the evacuation route.",
+      ),
+      verify: words(
+        "火焰消退，复核剩余烟温与集合点人数后解除响应。",
+        "Flames subside. Check residual smoke, temperature and assembly count before release.",
+      ),
+      closed: words(
+        "消防事件闭环，记录响应时间、疏散结果与恢复指标。",
+        "Fire incident closed. Response times, evacuation outcome and recovery metrics recorded.",
+      ),
+    },
+  },
+  phm: {
+    title: words("设备 · 健康诊断", "Equipment · Health diagnostics"),
+    subtitle: words(
+      "振动监测 / 故障定位 / 检修复测",
+      "Vibration monitoring / Fault isolation / Repair & retest",
+    ),
+    asset: "POWER / GT-07",
+    deviceId: "device-13",
+    zoneId: "zone-1",
+    accent: "#b69bff",
+    metric: "vibration",
+    metricName: words("轴承振动", "Bearing vibration"),
+    unit: "mm/s",
+    baseline: 1.6,
+    peak: 9.2,
+    threshold: 4.5,
+    safe: 1.8,
+    action: words("停机并执行检修", "Stop and repair"),
+    owner: words("设备检修班组", "Maintenance crew"),
+    outcome: words(
+      "故障轴承已更换，装配复位，复测振动达标并关闭工单。",
+      "Faulty bearing replaced, assembly restored and vibration retested; work order closed.",
+    ),
+    narration: {
+      monitor: words(
+        "透视机组运行状态，连续采集主轴与轴承振动。",
+        "Inspect the running assembly and monitor shaft and bearing vibration.",
+      ),
+      alert: words(
+        "驱动端轴承振动超限，故障部位高亮，生成待确认检修事件。",
+        "Drive-end bearing vibration exceeds the limit. The fault is highlighted and a repair event is created.",
+      ),
+      confirmed: words(
+        "检修班组接单，确认轴承位置、停机窗口与检修范围。",
+        "Maintenance accepts the order and confirms bearing location, shutdown window and repair scope.",
+      ),
+      handling: words(
+        "机组停转，外壳展开，定位并更换故障轴承。",
+        "The rotor stops; casing sections separate to expose and replace the faulty bearing.",
+      ),
+      verify: words(
+        "装配复位并试运行，振动回到正常范围，等待复测确认。",
+        "Reassemble and test-run. Vibration returns to normal; retest awaits confirmation.",
+      ),
+      closed: words(
+        "检修工单关闭，保留故障峰值、复测结果与完整执行记录。",
+        "Work order closed. Peak vibration, retest result and execution history are retained.",
+      ),
+    },
+  },
+  basin: {
+    title: words("流域防洪 · 联合调度", "Basin · Flood coordination"),
+    subtitle: words(
+      "水库水位监测 / 洪水演进 / 城镇淹没 / 人员转移",
+      "Reservoir monitoring / Flood propagation / Inundation / Evacuation",
+    ),
+    asset: "BASIN / RESERVOIR-01",
+    deviceId: "device-1",
+    zoneId: "zone-1",
+    accent: "#57dbe9",
+    metric: "water_level",
+    metricName: words("水库水位", "Reservoir elevation"),
+    unit: "m",
+    baseline: 188,
+    peak: 196,
+    threshold: 193.5,
+    safe: 189,
+    action: words("执行调度与转移", "Execute release and evacuation"),
+    owner: words("流域防汛指挥组", "Basin response command"),
+    outcome: words(
+      "水库回落至安全水位，城镇积水消退，120 名模拟转移对象完成安置。",
+      "Reservoir returned to safe level, town flooding receded and 120 simulated evacuees reached shelter.",
+    ),
+    narration: {
+      monitor: words(
+        "上游暴雨增强，水库水位持续抬升，联合监测下游河道与城镇。",
+        "Upstream rainfall intensifies. Monitor reservoir elevation, downstream river and town.",
+      ),
+      alert: words(
+        "水库超过汛限水位，下游低洼道路开始积水，标记受影响片区。",
+        "Reservoir exceeds the flood limit; low roads begin flooding and affected areas are marked.",
+      ),
+      confirmed: words(
+        "确认库区及下游风险，比较分阶段泄洪与快速泄洪的示意影响。",
+        "Confirm upstream and downstream risks; compare staged and rapid release scenarios.",
+      ),
+      handling: words(
+        "执行泄洪，观察洪水向下游演进；封闭积水道路、启动泵站并转移人员。",
+        "Release water and follow the flood downstream; close flooded roads, start pumping and evacuate.",
+      ),
+      verify: words(
+        "库区水位下降，核验城镇积水消退与120名人员转移结果。",
+        "Check reservoir recovery, town drainage and completion of the 120-person evacuation.",
+      ),
+      closed: words(
+        "防洪任务闭环，记录所选方案、水位峰值、淹没变化与实际操作耗时。",
+        "Close the operation and review the selected plan, peak level, inundation changes and actual durations.",
+      ),
+    },
+  },
+  "district-fire": {
+    title: words("片区消防 · 协同救援", "District · Fire coordination"),
+    subtitle: words(
+      "两站调派 / 车辆到场 / 建筑剖切 / 疏散复核",
+      "Two-station dispatch / Vehicle arrival / Building cutaway / Evacuation",
+    ),
+    asset: "DISTRICT / TOWER-08",
+    deviceId: "device-7",
+    zoneId: "zone-3",
+    accent: "#ffb075",
+    metric: "temperature",
+    metricName: words("起火楼层温度", "Incident floor temperature"),
+    unit: "°C",
+    baseline: 26,
+    peak: 112,
+    threshold: 60,
+    safe: 30,
+    action: words("调派两站并联动处置", "Dispatch both stations"),
+    owner: words("片区消防指挥中心", "District fire command"),
+    outcome: words(
+      "两支力量完成到场处置，80人到达集合点，火情解除并完成楼层复核。",
+      "Both crews responded, 80 occupants reached assembly and floor verification confirmed recovery.",
+    ),
+    narration: {
+      monitor: words(
+        "城市片区正常运行，两座消防站待命，监测重点建筑。",
+        "The district is operating normally; two stations stand by and the priority building is monitored.",
+      ),
+      alert: words(
+        "T-08建筑三层出现烟温异常，从街区全景定位至楼层。",
+        "Smoke and heat detected on level 3 of T-08; locate the floor from the district overview.",
+      ),
+      confirmed: words(
+        "核实火情与疏散人数，标明两站出动路线、供水点和集合点。",
+        "Confirm incident and occupancy; identify both response routes, water points and assembly.",
+      ),
+      handling: words(
+        "两站车辆沿道路到场，建筑剖切展示喷淋与火势变化，人员转移至集合点。",
+        "Vehicles arrive along streets; cutaway reveals suppression and fire reduction while occupants evacuate.",
+      ),
+      verify: words(
+        "核验三层残余烟温、两站到场记录及80人集合结果。",
+        "Verify residual heat on level 3, both crew arrivals and the 80-person assembly count.",
+      ),
+      closed: words(
+        "片区消防事件关闭，生成到场、疏散与恢复的演练复盘。",
+        "Close the district incident and review crew arrival, evacuation and recovery.",
+      ),
+    },
+  },
+};

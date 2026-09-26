@@ -1,547 +1,659 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, reactive, ref } from "vue";
+import { computed, onBeforeUnmount, reactive, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
-import { StoryDirector } from "./StoryDirector";
-import { scripts, overviewCamera } from "./scripts";
-import type { Domain } from "./scripts";
-import type { CameraCommand, Localized, StoryStep } from "../../types/domain";
 import { useCampusStore } from "../../stores/campus";
 import { useAuthStore } from "../../stores/auth";
-import { useUiStore } from "../../stores/ui";
 import { repositories, dataSource } from "../../api/repositories";
+import { basinImpact, fireDeployment } from "./regional";
+import type { ReleasePlan } from "./regional";
+import { ScenarioRun } from "./ScenarioRun";
+import { scenarios, phases, phaseNames } from "./scenarios";
+import type { Domain } from "./scenarios";
+import type { Localized } from "../../types/domain";
+import type { Quality } from "./quality";
 import StoryScene from "./StoryScene.vue";
-const domain = useRoute().params.domain as Domain;
-const { t, locale } = useI18n();
-const campus = useCampusStore();
-const auth = useAuthStore();
-const ui = useUiStore();
-const parameters = reactive<Record<string, number>>({});
-const particles = reactive<Record<string, boolean>>({});
-const camera = ref<CameraCommand | null>(null);
-const messages = ref<Localized[]>([]);
-const error = ref("");
-const fps = ref(0);
-const manual = ref(false);
-const resetting = ref(false);
-const settingsOpen = ref(false);
-const isFlood = domain === "flood";
-const copy = (zh: string, en: string) => (locale.value === "en" ? en : zh);
-const level = computed(() => parameters.waterLevel ?? 2.8);
-const floodStage = computed(
-  () => scripts[domain][director.index]?.id ?? "idle",
+import "./operations.css";
+const domain = useRoute().params.domain as Domain,
+  config = scenarios[domain];
+const { locale } = useI18n(),
+  campus = useCampusStore(),
+  auth = useAuthStore();
+const L = (text: Localized) => text[locale.value === "en" ? "en" : "zh"];
+const C = (zh: string, en: string) => (locale.value === "en" ? en : zh);
+const run = reactive(new ScenarioRun(domain));
+const floodFamily = domain === "flood" || domain === "basin";
+const fireFamily = domain === "fire" || domain === "district-fire";
+const releasePlan = ref<ReleasePlan>("staged"),
+  cutaway = ref(false);
+const basin = computed(() =>
+  basinImpact(run.phase, run.fraction, releasePlan.value),
 );
-const waiting = computed(
-  () =>
-    manual.value && ["alarm", "flood", "recovery"].includes(floodStage.value),
+const deployment = computed(() => fireDeployment(run.phase, run.fraction));
+const quality = ref<Quality>("high"),
+  autoQuality = ref(true),
+  fps = ref(0),
+  settings = ref(false),
+  error = ref(""),
+  busy = ref(false),
+  view = ref("overview"),
+  viewRevision = ref(0),
+  sceneKey = ref(0);
+const authorized = computed(() => auth.allows(["admin", "operator"]));
+const severity = computed(() =>
+  Math.max(
+    0,
+    Math.min(
+      1,
+      (run.value - config.baseline) / (config.peak - config.baseline),
+    ),
+  ),
 );
-const nextAction = computed(() =>
-  floodStage.value === "alarm"
-    ? copy("确认告警并定位", "Acknowledge and locate")
-    : floodStage.value === "flood"
-      ? copy("启动排水泵", "Start drainage pump")
-      : floodStage.value === "recovery"
-        ? copy("确认恢复并关闭事件", "Verify recovery and close")
-        : floodStage.value === "resolved"
-          ? copy("本轮已完成", "Run completed")
-          : copy("等待处置节点", "Waiting for checkpoint"),
+const closed = computed(() => run.closed && !error.value);
+const action = computed(() =>
+  run.phase === "alert"
+    ? C("确认告警", "Acknowledge incident")
+    : run.phase === "confirmed"
+      ? L(config.action)
+      : C("确认复测并关闭", "Verify and close"),
 );
-function respond() {
-  if (
-    !waiting.value ||
-    !auth.allows(["admin", "operator"]) ||
-    dataSource !== "mock" ||
-    resetting.value
-  )
-    return;
-  director.skip();
-  if (floodStage.value !== "resolved") director.play();
+const trend = computed(() => {
+  const points = run.history.length
+    ? run.history
+    : [config.baseline, config.baseline];
+  return points
+    .map(
+      (value, i) =>
+        `${((i / Math.max(1, points.length - 1)) * 240).toFixed(1)},${(48 - (value / config.peak) * 40).toFixed(1)}`,
+    )
+    .join(" ");
+});
+const secondary = computed(() =>
+  domain === "basin"
+    ? {
+        label: C("排水泵站", "Drainage station"),
+        value:
+          run.phase === "handling"
+            ? C("运行中", "Running")
+            : C("待机", "Standby"),
+        unit: "PS-01",
+      }
+    : floodFamily
+      ? {
+          label: C("排水泵组", "Drainage pumps"),
+          value: run.phase === "handling" ? "3 / 3" : "0 / 3",
+          unit: C("运行", "running"),
+        }
+      : domain === "district-fire"
+        ? {
+            label: C("任务目标", "Mission"),
+            value: C("三层火情", "Level 3 incident"),
+            unit: "T-08",
+          }
+        : fireFamily
+          ? {
+              label: C("集合点人数", "Assembly count"),
+              value:
+                run.index < 3
+                  ? "0 / 24"
+                  : `${run.index > 3 ? 24 : Math.floor(run.fraction * 24)} / 24`,
+              unit: C("人", "people"),
+            }
+          : {
+              label: C("检修工单", "Work order"),
+              value: closed.value
+                ? C("已关闭", "Closed")
+                : run.index >= 3
+                  ? C("检修 / 复测", "Repair / retest")
+                  : run.index >= 1
+                    ? C("待处理", "Open")
+                    : C("未创建", "None"),
+              unit: "WO / GT-07",
+            },
+);
+let queue = Promise.resolve(),
+  disposed = false,
+  runId = crypto.randomUUID(),
+  processed = 0;
+function focus(id: string) {
+  view.value = id;
+  viewRevision.value++;
 }
-async function changeMode() {
-  await reset();
-}
-
-const alarmId = ref("");
-const runId = ref(crypto.randomUUID());
-let queue = Promise.resolve();
-let disposed = false;
-const director = reactive(new StoryDirector(scripts[domain], execute));
-function enqueue(action: () => Promise<void>) {
-  queue = queue
-    .then(async () => {
-      if (!disposed) await action();
-    })
-    .catch((cause) => {
-      error.value = cause instanceof Error ? cause.message : String(cause);
-      director.pause();
-    });
-}
-function execute(step: StoryStep) {
-  if (step.camera)
-    camera.value = {
-      position: [...step.camera.position],
-      target: [...step.camera.target],
-    };
-  campus.story = domain;
-  messages.value.push(step.text);
-  for (const action of step.actions ?? []) {
-    if (action.type === "parameter") parameters[action.key] = action.value;
-    if (action.type === "particle") particles[action.kind] = action.enabled;
-    if (action.type === "telemetry") {
-      campus.inject(action.metric, action.value);
-      if (isFlood && action.metric === "water_level")
-        parameters.waterLevel = action.value;
-    }
-    if (action.type === "message") messages.value.push(action.text);
-    if (action.type === "alarm" && auth.allows(["admin", "operator"])) {
-      const id = `${domain}-${runId.value}`;
-      alarmId.value = id;
-      const ts = campus.now;
-      enqueue(async () => {
-        await repositories.alarms.inject({
-          id,
-          level: action.level,
-          type: domain,
-          deviceId: "device-1",
-          zoneId: "zone-1",
-          title: { zh: action.title.zh, en: action.title.en },
-          ts,
-          status: "open",
-          timeline: [{ ts, action: "open" }],
+watch(
+  () => run.records.length,
+  () => {
+    const records = run.records.slice(processed);
+    processed = run.records.length;
+    for (const record of records) {
+      if (record.phase === "alert" && domain === "district-fire")
+        cutaway.value = true;
+      if (record.phase === "alert")
+        focus(floodFamily ? "reservoir" : fireFamily ? "hotspot" : "bearing");
+      if (record.phase === "handling")
+        focus(floodFamily ? "pump" : fireFamily ? "response" : "overview");
+      if (record.phase === "closed") focus("overview");
+      if (!authorized.value || dataSource !== "mock") continue;
+      const id = `${domain}-${runId}`,
+        actor = auth.role ?? "operator";
+      const title = { zh: config.title.zh, en: config.title.en };
+      queue = queue
+        .then(async () => {
+          if (disposed) return;
+          if (record.phase === "alert")
+            await repositories.alarms.inject({
+              id,
+              level: fireFamily ? "B1" : "B2",
+              type: domain,
+              deviceId: config.deviceId,
+              zoneId: config.zoneId,
+              title,
+              ts: record.at,
+              status: "open",
+              timeline: [{ ts: record.at, action: "open" }],
+            });
+          if (record.phase === "confirmed" || record.phase === "closed")
+            await repositories.alarms.update(
+              id,
+              record.phase === "closed" ? "resolved" : "ack",
+              record.at,
+              actor,
+            );
+          if (!disposed) campus.alarms = await repositories.alarms.list();
+        })
+        .catch((cause: unknown) => {
+          if (disposed) return;
+          error.value = cause instanceof Error ? cause.message : String(cause);
+          run.pause();
         });
-        campus.alarms = await repositories.alarms.list();
-      });
     }
-    if (
-      action.type === "incident" &&
-      action.status !== "occurred" &&
-      alarmId.value &&
-      auth.allows(["admin", "operator"])
-    ) {
-      const id = alarmId.value;
-      const status = action.status === "resolved" ? "resolved" : "ack";
-      const ts = campus.now;
-      enqueue(async () => {
-        await repositories.alarms.update(
-          id,
-          status,
-          ts,
-          auth.role ?? "operator",
-        );
-        campus.alarms = await repositories.alarms.list();
-      });
-    }
-  }
+  },
+);
+function play() {
+  if (dataSource !== "mock" || error.value || busy.value) return;
+  run.playing ? run.pause() : run.play();
 }
-let previous = performance.now();
+function respond() {
+  if (!authorized.value || dataSource !== "mock" || busy.value || error.value)
+    return;
+  run.respond();
+}
+function skip() {
+  if (dataSource === "mock" && !busy.value && !error.value) run.skip();
+}
+async function reset() {
+  busy.value = true;
+  run.pause();
+  await queue;
+  if (disposed) return;
+  run.reset();
+  releasePlan.value = "staged";
+  cutaway.value = false;
+  processed = 0;
+  runId = crypto.randomUUID();
+  repositories.telemetry.reset();
+  error.value = "";
+  focus("overview");
+  busy.value = false;
+}
+async function retry() {
+  await reset();
+  if (!disposed) sceneKey.value++;
+}
+let previous = performance.now(),
+  lastInject = 0;
 const timer = setInterval(() => {
-  const now = performance.now();
-  if (!document.hidden)
-    director.advance(Math.min((now - previous) / 1000, 0.5));
-  if (isFlood && waiting.value) director.pause();
+  const now = performance.now(),
+    delta = Math.min((now - previous) / 1000, 0.3);
   previous = now;
+  if (document.hidden || busy.value || dataSource !== "mock") return;
+  run.advance(delta);
+  if (run.started && now - lastInject > 300) {
+    lastInject = now;
+    campus.story = domain;
+    campus.inject(config.metric, run.value);
+  }
 }, 100);
 onBeforeUnmount(() => {
   disposed = true;
   clearInterval(timer);
-  director.pause();
+  run.pause();
   repositories.telemetry.reset();
 });
-async function reset() {
-  resetting.value = true;
-  director.pause();
-  await queue;
-  director.reset();
-  Object.keys(parameters).forEach((key) => delete parameters[key]);
-  Object.keys(particles).forEach((key) => delete particles[key]);
-  messages.value = [];
-  camera.value = {
-    position: [...overviewCamera.position],
-    target: [...overviewCamera.target],
-  };
-  alarmId.value = "";
-  runId.value = crypto.randomUUID();
-  repositories.telemetry.reset();
-  error.value = "";
-  resetting.value = false;
-}
-const current = computed(() => scripts[domain][director.index]);
-const lang = computed(() => (locale.value === "en" ? "en" : "zh"));
-function duration(from: string, to: string) {
-  const a = director.records.find((r) => r.stepId === from);
-  const b = director.records.find((r) => r.stepId === to);
-  return a && b
-    ? `${((b.executedAt - a.executedAt) / 1000).toFixed(1)} s`
-    : "—";
-}
-const timeline = computed(() =>
-  director.records.filter((r) =>
-    ["occurred", "alarm", "ack", "handling", "resolved"].includes(r.stepId),
-  ),
-);
-function play() {
-  if (resetting.value || (isFlood && waiting.value)) return;
-  if (dataSource !== "mock") {
-    error.value = t("story.mockOnly");
-    return;
-  }
-  director.play();
-}
-function handleIncident() {
-  if (!auth.allows(["admin", "operator"]) || dataSource !== "mock") return;
-  while (
-    director.index < scripts[domain].findIndex((step) => step.id === "handling")
-  )
-    director.skip();
-}
-function skip() {
-  if (dataSource === "mock" && !resetting.value && !(isFlood && manual.value))
-    director.skip();
+function duration(a: number, b: number) {
+  const first = run.records[a],
+    last = run.records[b];
+  return first && last ? ((last.at - first.at) / 1000).toFixed(1) + " s" : "—";
 }
 </script>
 <template>
-  <section class="page story-page">
-    <div class="page-heading">
+  <section class="ops-page" :style="{ '--ops-accent': config.accent }">
+    <header class="ops-heading">
       <div>
-        <p class="eyebrow">
-          ATLAS / {{ t("common.business") }} · {{ domain.toUpperCase() }}
-        </p>
-        <h1>{{ t(`story.${domain}`) }}</h1>
+        <p class="ops-kicker">ATLAS / OPERATIONS THEATER</p>
+        <h1>{{ L(config.title) }}</h1>
+        <p>{{ L(config.subtitle) }}</p>
       </div>
-      <RouterLink to="/dashboard">{{ t("common.overview") }} ↗</RouterLink>
-    </div>
-    <div v-if="isFlood" class="flood-intro">
-      <span>01 / {{ copy("东侧地下入口", "East underground entrance") }}</span>
-      <p>
-        {{
-          copy(
-            "观察水位 → 确认风险 → 启泵排水 → 验证恢复",
-            "Observe → Acknowledge → Drain → Verify recovery",
-          )
-        }}
-      </p>
-      <small>{{
-        copy(
-          "模拟水位与示意场景，不作为水动力分析结果",
-          "Simulated level and illustrative scene; not a hydraulic analysis",
+      <nav
+        class="ops-domain-tabs"
+        :aria-label="C('业务场景', 'Business scenarios')"
+      >
+        <RouterLink
+          v-for="(item, id) in scenarios"
+          :key="id"
+          :to="'/story/' + id"
+          :class="{ active: domain === id }"
+          >{{
+            C(item.title.zh.split(" · ")[0], item.title.en.split(" · ")[0])
+          }}</RouterLink
+        >
+      </nav>
+    </header>
+    <div v-if="dataSource !== 'mock'" class="ops-notice">
+      {{
+        C(
+          "当前数据源不支持模拟演练。",
+          "The current data source does not support simulated exercises.",
         )
-      }}</small>
+      }}
     </div>
-    <div class="story-controls">
-      <label v-if="isFlood && auth.role !== 'viewer'"
-        ><input
-          v-model="manual"
-          type="checkbox"
-          :disabled="resetting"
-          @change="changeMode"
-        />{{ copy("手动处置", "Manual response") }}</label
-      >
-      <button
-        :disabled="resetting || (isFlood && waiting)"
-        @click="director.playing ? director.pause() : play()"
-      >
-        {{ t(director.playing ? "story.pause" : "story.play") }}</button
-      ><button v-if="!isFlood || !manual" :disabled="resetting" @click="skip">
-        {{ t("story.skip") }}</button
-      ><button
-        v-if="!isFlood"
-        v-permission="['admin', 'operator']"
-        :disabled="
-          director.index >=
-          scripts[domain].findIndex((step) => step.id === 'handling')
-        "
-        @click="handleIncident"
-      >
-        {{
-          t(
-            domain === "flood"
-              ? "story.opening"
-              : domain === "fire"
-                ? "story.sprinkler"
-                : "story.repair",
-          )
-        }}
+    <div v-if="error" class="ops-notice" role="alert">
+      {{ error }}
+      <button :disabled="busy" @click="retry">
+        {{ C("重置并加载场景", "Reset and reload scene") }}
       </button>
-      <button :disabled="resetting" @click="reset">
-        {{ t("story.reset") }}
-      </button>
-      <button
-        v-if="isFlood"
-        :aria-expanded="settingsOpen"
-        @click="settingsOpen = !settingsOpen"
-      >
-        {{ copy("演示设置", "Presentation settings") }}
-      </button>
-      <div
-        v-show="!isFlood || settingsOpen"
-        class="story-settings"
-        :class="{ 'story-settings-inline': !isFlood }"
-      >
-        <select
-          :aria-label="t('story.elapsed')"
-          :value="director.speed"
-          @change="
-            director.setSpeed(
-              Number(($event.target as HTMLSelectElement).value),
-            )
-          "
-        >
-          <option v-for="speed in [0.5, 1, 2]" :key="speed" :value="speed">
-            {{ speed }}×
-          </option></select
-        ><span>{{ director.time.toFixed(1) }} / {{ director.duration }} s</span
-        ><label
-          ><input v-model="ui.autoQuality" type="checkbox" />
-          {{ t("common.auto") }}</label
-        ><select v-model="ui.quality" :aria-label="t('common.quality')">
-          <option
-            v-for="quality in ['high', 'medium', 'low']"
-            :key="quality"
-            :value="quality"
-          >
-            {{ t(`common.${quality}`) }}
-          </option></select
-        ><span>{{ fps.toFixed(0) }} FPS</span>
-      </div>
     </div>
-    <progress
-      :value="director.time"
-      :max="director.duration"
-      :aria-label="t('story.elapsed')"
-    ></progress>
-    <p v-if="error" class="error-text" role="alert">{{ error }}</p>
-    <p v-if="auth.role === 'viewer'">{{ t("story.readOnly") }}</p>
-    <div :class="{ 'flood-workspace': isFlood }">
-      <div class="story-stage">
+    <div class="ops-workspace">
+      <div class="ops-stage">
         <StoryScene
+          :key="sceneKey"
           :domain="domain"
-          :parameters="parameters"
-          :particles="particles"
-          :camera="camera"
+          :phase="run.phase"
+          :started="run.started"
+          :progress="run.fraction"
+          :value="run.value"
+          :severity="severity"
+          :quality="quality"
+          :auto-quality="autoQuality"
+          :view="view"
+          :view-revision="viewRevision"
+          :strategy="releasePlan"
+          :cutaway="cutaway"
           @fps="fps = $event"
-          @failure="error = $event"
+          @quality="quality = $event"
+          @failure="
+            error = $event;
+            run.pause();
+          "
+          @inspect="focus"
         />
-        <aside v-if="!isFlood" class="story-overlay">
-          <p class="eyebrow">{{ t("story.telemetry") }}</p>
-          <strong
-            >{{
-              (isFlood
-                ? level
-                : campus.latest(
-                    domain === "flood"
-                      ? "water_level"
-                      : domain === "fire"
-                        ? "temperature"
-                        : "vibration",
-                  )
-              ).toFixed(2)
-            }}
-            {{
-              domain === "flood" ? "m" : domain === "fire" ? "°C" : "mm/s"
-            }}</strong
+        <div class="ops-scene-heading">
+          <span class="ops-live-dot"></span> {{ config.asset }}
+          <small>{{ C("交互式三维演练", "INTERACTIVE 3D EXERCISE") }}</small>
+        </div>
+        <div class="ops-views">
+          <button
+            v-if="domain === 'district-fire'"
+            :aria-pressed="cutaway"
+            @click="cutaway = !cutaway"
           >
-          <p>{{ t("common.quality") }}: {{ t(`common.${ui.quality}`) }}</p>
-          <p v-if="domain === 'phm'">
-            {{ t("story.workorder") }} ·
-            {{
-              t(
-                `story.${["pending", "created", "assigned", "repairing", "completed"][parameters.order ?? 0]}`,
+            {{ C("建筑剖切", "Building cutaway") }}
+          </button>
+          <button
+            :class="{ active: view === 'overview' }"
+            @click="focus('overview')"
+          >
+            {{ C("全景", "Overview") }}</button
+          ><button :class="{ active: view === 'top' }" @click="focus('top')">
+            {{ C("俯视", "Top") }}</button
+          ><button
+            @click="
+              focus(
+                floodFamily ? 'reservoir' : fireFamily ? 'hotspot' : 'bearing',
               )
+            "
+          >
+            {{ C("事件特写", "Incident focus") }}
+          </button>
+        </div>
+        <div class="ops-telemetry">
+          <span>{{ L(config.metricName) }}</span>
+          <div>
+            <strong>{{ run.value.toFixed(1) }}</strong
+            ><b>{{ config.unit }}</b>
+          </div>
+          <p>
+            <i :class="{ danger: run.value > config.threshold }"></i
+            >{{
+              run.value > config.threshold
+                ? C("超过警戒阈值", "Above warning threshold")
+                : C("安全区间", "Safe range")
+            }}
+            <small>/ {{ config.threshold }} {{ config.unit }}</small>
+          </p>
+          <svg
+            viewBox="0 0 240 56"
+            role="img"
+            :aria-label="C('本轮指标曲线', 'Run metric history')"
+          >
+            <line
+              x1="0"
+              x2="240"
+              :y1="48 - (config.threshold / config.peak) * 40"
+              :y2="48 - (config.threshold / config.peak) * 40"
+              stroke="#cb9967"
+              stroke-dasharray="3 4"
+              opacity=".6"
+            />
+            <polyline
+              :points="trend"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+            />
+          </svg>
+        </div>
+        <div class="ops-legend">
+          <span>{{
+            C(
+              "拖动旋转 · 滚轮缩放 · 点击标注定位",
+              "Drag to orbit · Scroll to zoom · Select labels to focus",
+            )
+          }}</span
+          ><small>{{
+            C("模拟演练 / 非真实控制", "SIMULATION / NO LIVE CONTROL")
+          }}</small>
+        </div>
+        <div class="ops-narration">
+          <span>{{ String(Math.max(1, run.index + 1)).padStart(2, "0") }}</span>
+          <p>
+            {{
+              run.started
+                ? L(config.narration[run.phase])
+                : C(
+                    "从全景进入事件现场，启动演示或切换手动处置。",
+                    "Explore the scene, then start playback or switch to manual response.",
+                  )
             }}
           </p>
-          <p v-if="alarmId" class="severity">
-            {{ domain === "fire" ? "B1" : "B2" }} ·
-            {{
-              t(
-                director.index === scripts[domain].length - 1
-                  ? "story.resolved"
-                  : "story.alarm",
-              )
-            }}
-          </p>
-        </aside>
-        <div class="stage-narration">
-          {{ current?.text[lang] ?? t("story.noReport") }}
         </div>
       </div>
-      <aside v-if="isFlood" class="flood-response data-card">
-        <p class="eyebrow">{{ copy("当前事件 / B2", "CURRENT EVENT / B2") }}</p>
-        <h2>{{ copy("地下入口进水风险", "Underground ingress risk") }}</h2>
-        <p>
-          {{
-            copy(
-              "监测点 WL-01 · 排水泵 P-01",
-              "Monitor WL-01 · Drainage pump P-01",
-            )
-          }}
-        </p>
-        <div class="flood-reading">
-          <strong>{{ level.toFixed(1) }} <small>m</small></strong
-          ><span>{{
-            level > 4
-              ? copy("超过警戒线", "Above warning level")
-              : copy("安全区间", "Safe range")
-          }}</span>
+      <aside class="ops-command">
+        <div class="ops-panel-title">
+          <span>{{ C("事件指挥", "INCIDENT COMMAND") }}</span
+          ><b>{{
+            run.started
+              ? phaseNames[run.phase][locale === "en" ? "en" : "zh"]
+              : C("待开始", "Ready")
+          }}</b>
         </div>
-        <meter
-          min="0"
-          max="7"
-          low="0"
-          high="4"
-          optimum="2.8"
-          :value="level"
-          :aria-label="copy('入口水位', 'Entrance water level')"
-        />
-        <p>
+        <p class="ops-asset">{{ config.asset }}</p>
+        <h2>
           {{
-            copy(
-              "警戒水位 4.0 m · 恢复目标 ≤ 2.8 m",
-              "Warning 4.0 m · Recovery target ≤ 2.8 m",
-            )
+            run.index >= 1
+              ? C("事件处置任务", "Response task")
+              : C("准备开始演练", "Ready for an exercise")
           }}
-        </p>
-        <dl>
-          <dt>{{ copy("排水泵", "Drainage pump") }}</dt>
-          <dd>
-            {{
-              particles.water
-                ? copy("运行中", "Running")
-                : copy("待机", "Standby")
-            }}
-          </dd>
-          <dt>{{ copy("事件状态", "Event state") }}</dt>
-          <dd>
-            {{
-              floodStage === "resolved"
-                ? copy("已关闭", "Closed")
-                : director.index < 2
-                  ? copy("监测中", "Monitoring")
-                  : director.index < 3
-                    ? copy("待确认", "Awaiting acknowledgement")
-                    : copy("处置中", "Responding")
-            }}
-          </dd>
+        </h2>
+        <dl class="ops-facts">
+          <div>
+            <dt>{{ C("责任班组", "Assigned team") }}</dt>
+            <dd>{{ L(config.owner) }}</dd>
+          </div>
+          <div>
+            <dt>{{ secondary.label }}</dt>
+            <dd>
+              {{ secondary.value }} <small>{{ secondary.unit }}</small>
+            </dd>
+          </div>
+          <div>
+            <dt>{{ C("恢复目标", "Recovery target") }}</dt>
+            <dd>≤ {{ config.threshold }} {{ config.unit }}</dd>
+          </div>
         </dl>
-        <button
-          v-if="manual"
-          :disabled="!waiting || resetting || dataSource !== 'mock'"
-          @click="respond"
-        >
-          {{ nextAction }}
-        </button>
-        <p role="status">
-          {{
-            manual
-              ? waiting
-                ? copy("等待操作后继续演示", "Waiting for your action")
-                : copy(
-                    "正在观察水位变化，达到处置节点后可操作",
-                    "Observe the level; controls unlock at response checkpoints",
-                  )
-              : copy(
-                  "自动讲解将依次演示确认、启泵和恢复。切换手动处置会重置本轮。",
-                  "Guided playback demonstrates acknowledgement, drainage and recovery. Changing mode resets this run.",
-                )
-          }}
-        </p>
-        <button @click="camera = { position: [21, 10, 8], target: [12, 0, 0] }">
-          {{ copy("定位地下入口", "Locate entrance") }}
-        </button>
-      </aside>
-    </div>
-    <ol v-if="isFlood" class="flood-stages">
-      <li
-        v-for="(label, index) in [
-          copy('降雨监测', 'Monitor'),
-          copy('风险告警', 'Alert'),
-          copy('确认定位', 'Locate'),
-          copy('启泵排水', 'Drain'),
-          copy('恢复复盘', 'Review'),
-        ]"
-        :key="label"
-        :class="{
-          active:
-            index ===
-            (director.index < 2
-              ? 0
-              : director.index < 3
-                ? 1
-                : director.index < 5
-                  ? 2
-                  : director.index < 7
-                    ? 3
-                    : 4),
-        }"
-      >
-        <span>0{{ index + 1 }}</span
-        >{{ label }}
-      </li>
-    </ol>
-    <div v-if="!isFlood || floodStage === 'resolved'" class="review-grid">
-      <article v-if="isFlood" class="data-card flood-result">
-        <h2>{{ copy("处置结果", "Response outcome") }}</h2>
-        <p>
-          {{
-            copy(
-              "东侧地下入口 · WL-01 / P-01",
-              "East underground entrance · WL-01 / P-01",
-            )
-          }}
-        </p>
-        <strong>6.2 m → {{ level.toFixed(1) }} m</strong>
-        <p>
-          {{
-            copy(
-              "已确认告警、启动排水、验证水位恢复；排水泵已回到待机。",
-              "Alarm acknowledged, drainage activated and recovery verified; pump returned to standby.",
-            )
-          }}
-        </p>
-        <small>{{
-          copy(
-            "下方为实际操作耗时；时间线另列剧情时间。倍速、暂停和跳步会改变耗时。",
-            "Durations below are wall-clock times; the timeline also lists scenario time. Playback speed, pauses and skips affect duration.",
-          )
-        }}</small>
-      </article>
-      <article class="data-card">
-        <h2>{{ t("story.report") }}</h2>
-        <div class="summary-strip">
-          <span
-            >{{ t("story.response") }}
-            <b>{{ duration("alarm", "ack") }}</b></span
-          ><span
-            >{{ t("story.handling") }}
-            <b>{{ duration("handling", "resolved") }}</b></span
+        <div v-if="domain === 'basin'" class="ops-regional">
+          <label
+            >{{ C("泄洪方案", "Release plan")
+            }}<select
+              v-model="releasePlan"
+              :disabled="run.index >= 3 || !authorized || dataSource !== 'mock'"
+              :aria-label="C('泄洪方案', 'Release plan')"
+            >
+              <option value="staged">
+                {{ C("分阶段泄洪", "Staged release") }}
+              </option>
+              <option value="rapid">
+                {{ C("快速泄洪", "Rapid release") }}
+              </option>
+            </select></label
           >
-        </div>
-        <p>
-          {{ t("story.scope") }}:
-          {{
-            isFlood
-              ? copy("东侧地下入口一处", "One east underground entrance")
-              : t("story.target")
-          }}
-        </p>
-        <ol class="timeline">
-          <li v-for="record in timeline" :key="record.stepId">
-            <b>{{
-              t(
-                `story.${record.stepId === "handling" ? "handlingLabel" : record.stepId}`,
+          <p>
+            {{
+              C(
+                "情景预演：快速方案下泄更大，下游积水风险更高。",
+                "Scenario: rapid release increases downstream flooding risk.",
               )
-            }}</b
-            ><time>{{ new Date(record.executedAt).toLocaleTimeString() }}</time
-            ><small>{{ t("story.elapsed") }} {{ record.scenarioTime }} s</small>
+            }}
+          </p>
+          <dl>
+            <dt>{{ C("下泄流量", "Discharge") }}</dt>
+            <dd>{{ basin.discharge }} m³/s</dd>
+            <dt>{{ C("城镇积水深度", "Town flood depth") }}</dt>
+            <dd>{{ basin.depth.toFixed(2) }} m</dd>
+            <dt>{{ C("完成转移", "Evacuated") }}</dt>
+            <dd>{{ basin.evacuated }} / 120</dd>
+          </dl>
+          <p>
+            {{
+              C(
+                "示意曲线与范围，不代表水动力计算。",
+                "Illustrative curves and extent, not hydraulic calculations.",
+              )
+            }}
+          </p>
+        </div>
+        <div v-if="domain === 'district-fire'" class="ops-regional">
+          <dl>
+            <dt>{{ C("消防力量到场", "Crews arrived") }}</dt>
+            <dd>{{ deployment.arrived }} / 2</dd>
+            <dt>{{ C("集合点人数", "Assembly count") }}</dt>
+            <dd>{{ deployment.evacuated }} / 80</dd>
+          </dl>
+          <p>
+            {{
+              C(
+                "A站主攻、B站增援；点击建筑剖切查看三层现场。",
+                "Station A responds, B reinforces; use the cutaway to inspect level 3.",
+              )
+            }}
+          </p>
+        </div>
+        <div class="ops-action-box">
+          <p>
+            {{
+              run.waiting
+                ? C("等待你的决策", "YOUR ACTION REQUIRED")
+                : closed
+                  ? C("处置已完成", "RESPONSE COMPLETE")
+                  : C("当前任务", "CURRENT TASK")
+            }}
+          </p>
+          <strong>{{
+            closed
+              ? C("恢复验证通过", "Recovery verified")
+              : run.waiting
+                ? action
+                : C("观察现场与监测指标", "Observe the scene and metrics")
+          }}</strong
+          ><button
+            v-if="run.manual && authorized && !closed"
+            class="ops-primary"
+            :disabled="!run.waiting || busy || !!error || dataSource !== 'mock'"
+            @click="respond"
+          >
+            {{
+              run.waiting ? action : C("等待操作节点", "Waiting for checkpoint")
+            }}
+            <span>↗</span>
+          </button>
+          <p v-if="!authorized">
+            {{
+              C(
+                "只读角色：可观看自动演示，不写入处置记录。",
+                "Read-only playback: response records are not written.",
+              )
+            }}
+          </p>
+          <p v-else-if="!run.manual">
+            {{
+              C(
+                "自动演示会依次执行确认、联动与复核。",
+                "Guided playback performs acknowledgement, response and verification.",
+              )
+            }}
+          </p>
+        </div>
+        <div class="ops-log-heading">
+          {{ C("执行记录", "EXECUTION LOG") }}
+          <span>{{ String(run.records.length).padStart(2, "0") }}</span>
+        </div>
+        <ol class="ops-log">
+          <li v-for="record in run.records" :key="record.phase">
+            <i></i>
+            <div>
+              <b>{{ L(phaseNames[record.phase]) }}</b
+              ><small>{{ record.value.toFixed(1) }} {{ config.unit }}</small>
+            </div>
+            <time>{{
+              new Date(record.at).toLocaleTimeString(
+                locale === "en" ? "en-GB" : "zh-CN",
+                { hour12: false },
+              )
+            }}</time>
           </li>
         </ol>
-        <p v-if="!timeline.length">{{ t("story.noReport") }}</p>
-      </article>
-      <article class="data-card">
-        <h2>{{ t("story.notifications") }}</h2>
-        <p v-for="(message, i) in messages.slice(-5)" :key="i">
-          {{ message[lang] }}
+        <p v-if="!run.records.length" class="ops-empty">
+          {{
+            C(
+              "启动后记录每个阶段的实际执行时间。",
+              "Start to record the actual execution time of each phase.",
+            )
+          }}
         </p>
-      </article>
+      </aside>
     </div>
+    <div class="ops-transport">
+      <div class="ops-playback">
+        <button
+          class="ops-primary"
+          :disabled="
+            run.waiting || closed || busy || !!error || dataSource !== 'mock'
+          "
+          @click="play"
+        >
+          {{ run.playing ? "Ⅱ" : "▶" }}
+          {{ run.playing ? C("暂停", "Pause") : C("播放", "Play") }}</button
+        ><button
+          v-if="!run.manual"
+          :disabled="closed || busy || !!error || dataSource !== 'mock'"
+          @click="skip"
+        >
+          {{ C("下一阶段", "Next stage") }} →</button
+        ><button :disabled="busy" @click="reset">
+          ↺ {{ C("重置", "Reset") }}
+        </button>
+      </div>
+      <label v-if="authorized" class="ops-manual"
+        ><input
+          v-model="run.manual"
+          type="checkbox"
+          :disabled="busy"
+          @change="reset"
+        />{{ C("手动处置", "Manual response") }}</label
+      ><span class="ops-time"
+        >{{ run.elapsed.toFixed(1) }} s
+        <small>{{ C("演示时间", "scenario time") }}</small></span
+      ><button :aria-expanded="settings" @click="settings = !settings">
+        ⚙ {{ C("演示设置", "Presentation settings") }}
+      </button>
+    </div>
+    <div v-if="settings" class="ops-settings">
+      <label
+        >{{ C("倍速", "Speed")
+        }}<select
+          v-model.number="run.speed"
+          :aria-label="C('剧情时间', 'Scenario time')"
+        >
+          <option :value="0.5">0.5×</option>
+          <option :value="1">1×</option>
+          <option :value="2">2×</option>
+        </select></label
+      ><label
+        ><input v-model="autoQuality" type="checkbox" />{{
+          C("自动降级", "Automatic quality")
+        }}</label
+      ><select v-model="quality" :aria-label="C('画质', 'Quality')">
+        <option value="high">{{ C("高", "High") }}</option>
+        <option value="medium">{{ C("中", "Medium") }}</option>
+        <option value="low">{{ C("低", "Low") }}</option></select
+      ><span>{{ fps.toFixed(0) }} FPS</span>
+    </div>
+    <ol class="ops-phases">
+      <li
+        v-for="(phase, index) in phases"
+        :key="phase"
+        :class="{
+          current: run.started && run.index === index,
+          done: run.index > index,
+        }"
+      >
+        <span>{{
+          run.index > index ? "✓" : String(index + 1).padStart(2, "0")
+        }}</span
+        >{{ L(phaseNames[phase]) }}
+      </li>
+    </ol>
+    <section v-if="closed" class="ops-review">
+      <p v-if="domain === 'basin'">
+        {{ C("本轮方案：", "Selected plan: ")
+        }}{{
+          releasePlan === "staged"
+            ? C("分阶段泄洪", "Staged release")
+            : C("快速泄洪", "Rapid release")
+        }}
+        · {{ C("下游情景风险峰值", "Downstream scenario risk peak") }}
+        {{ basin.peakDepth.toFixed(2) }} m
+      </p>
+      <header>
+        <p class="ops-kicker">AFTER ACTION REVIEW</p>
+        <h2>{{ C("事件复盘", "Incident review") }}</h2>
+        <p>{{ L(config.outcome) }}</p>
+      </header>
+      <div class="ops-review-metrics">
+        <article>
+          <span>{{ C("峰值 → 恢复值", "Peak → recovered") }}</span
+          ><strong
+            >{{ run.peak.toFixed(1) }} → {{ run.value.toFixed(1) }}
+            <small>{{ config.unit }}</small></strong
+          >
+        </article>
+        <article>
+          <span>{{ C("实际响应时间", "Actual response time") }}</span
+          ><strong>{{ duration(1, 2) }}</strong>
+        </article>
+        <article>
+          <span>{{ C("实际处置时间", "Actual resolution time") }}</span
+          ><strong>{{ duration(3, 5) }}</strong>
+        </article>
+      </div>
+      <small>{{
+        C(
+          "数据来自本轮模拟与操作记录。实际耗时包含暂停和人工等待，倍速与跳步会影响耗时；不代表工程计算或应急绩效。",
+          "Values come from this simulated run. Actual times include pauses and operator waits; speed and skips affect them. These are not engineering results or response-performance ratings.",
+        )
+      }}</small
+      ><RouterLink to="/dashboard"
+        >{{ C("查看运营总览", "View operational overview") }} ↗</RouterLink
+      >
+    </section>
   </section>
 </template>

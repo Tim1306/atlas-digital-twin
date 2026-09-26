@@ -26,7 +26,7 @@ export const router = createRouter({
       redirect: "/story/flood",
       children: [
         {
-          path: ":domain(flood|fire|phm)",
+          path: ":domain(flood|fire|phm|basin|district-fire)",
           component: () => import("../features/story/StoryPage.vue"),
         },
       ],
