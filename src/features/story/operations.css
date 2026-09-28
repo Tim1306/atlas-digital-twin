@@ -711,3 +711,69 @@
   margin: 0;
   color: var(--ops-accent);
 }
+
+/* 流域演练采用全宽地景，指挥面板悬浮于边缘。 */
+.ops-basin {
+  padding: 22px 20px 30px;
+}
+.ops-basin .ops-workspace {
+  display: block;
+  position: relative;
+}
+.ops-basin .ops-stage {
+  height: max(690px, 78vh);
+}
+.ops-basin .ops-command {
+  position: absolute;
+  right: 16px;
+  top: 76px;
+  bottom: 98px;
+  width: 232px;
+  box-sizing: border-box;
+  max-height: none;
+  padding: 18px;
+  background: #102732eb;
+  border: 1px solid #79999b40;
+  border-radius: 10px;
+  backdrop-filter: blur(12px);
+}
+.ops-basin .ops-command .ops-asset,
+.ops-basin .ops-command h2,
+.ops-basin .ops-facts {
+  display: none;
+}
+.ops-basin .ops-regional {
+  margin-top: 12px;
+}
+.ops-basin .ops-telemetry {
+  width: 155px;
+  background: #102b36df;
+  bottom: 108px;
+}
+.ops-basin .ops-telemetry strong {
+  font-size: 34px;
+}
+.ops-basin .ops-anchor {
+  background: #0c252fdd;
+  border-color: #b1e2ce77;
+}
+.ops-basin .ops-narration {
+  right: 18px;
+}
+@media (max-width: 950px) {
+  .ops-basin .ops-command {
+    position: static;
+    width: auto;
+    max-height: none;
+  }
+  .ops-basin .ops-stage {
+    height: 670px;
+  }
+  .ops-basin .ops-scene-heading {
+    top: 66px;
+  }
+  .ops-basin .ops-views {
+    left: 12px;
+    flex-wrap: wrap;
+  }
+}

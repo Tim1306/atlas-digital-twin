@@ -41,14 +41,21 @@ for (const [domain, title] of [
     if (domain === "basin") {
       await page
         .getByRole("combobox", { name: "Release plan" })
-        .selectOption("rapid");
+        .selectOption("early");
     }
     await expect(
       page.getByRole("heading", { name: title, exact: true }),
     ).toBeVisible();
     await expect(page.locator("canvas")).toHaveCount(1);
     await expect(page).toHaveScreenshot(`business-${domain}.png`, {
-      mask: [page.locator(".ops-canvas"), page.locator(".ops-time")],
+      mask: [
+        ...(domain === "basin" ? [] : [page.locator(".ops-canvas")]),
+        page.locator(".ops-time"),
+      ],
+      stylePath:
+        domain === "basin"
+          ? "tests/e2e/basin-screenshot.css"
+          : undefined,
     });
     await page.getByRole("button", { name: /Presentation settings/ }).click();
     await page
@@ -64,7 +71,7 @@ for (const [domain, title] of [
     await expect(page.locator(".ops-review")).toBeVisible({ timeout: 30000 });
     if (domain === "basin") {
       await expect(page.locator(".ops-regional")).toContainText("120 / 120");
-      await expect(page.locator(".ops-review")).toContainText("1.35");
+      await expect(page.locator(".ops-review")).toContainText("1.65");
       await expect(
         page.getByRole("combobox", { name: "Release plan" }),
       ).toBeDisabled();
@@ -179,4 +186,50 @@ test("business renderer degrades under slow frames and respects manual quality",
   await expect(
     page.getByRole("slider", { name: "Resolution scale", exact: true }),
   ).toHaveValue("1");
+});
+
+test("basin storage diversion retains water while the city recovers", async ({
+  page,
+}, info) => {
+  await login(page, "basin");
+  await page.screenshot({
+    path: info.outputPath("basin-overview.png"),
+    fullPage: true,
+  });
+  await page
+    .getByRole("combobox", { name: "Release plan" })
+    .selectOption("storage");
+  await expect(page.locator(".ops-regional")).toContainText("0.42 m");
+  await page
+    .getByRole("button", { name: "Riverside city", exact: true })
+    .click();
+  for (let i = 0; i < 4; i++)
+    await page.getByRole("button", { name: /Next stage/ }).click();
+  await expect(
+    page.getByRole("combobox", { name: "Release plan" }),
+  ).toBeDisabled();
+  await page.getByRole("button", { name: /▶ Play/ }).click();
+  await expect(page.locator(".ops-regional")).toContainText("1.30 m", {
+    timeout: 15000,
+  });
+  await page.getByRole("button", { name: /Pause/ }).click();
+  await page
+    .getByRole("button", { name: "Flood storage area", exact: true })
+    .click();
+  await page.waitForTimeout(1700);
+  await page.screenshot({
+    path: info.outputPath("basin-storage.png"),
+    fullPage: true,
+  });
+  await page.getByRole("button", { name: /▶ Play/ }).click();
+  await expect(page.locator(".ops-review")).toBeVisible({ timeout: 30000 });
+  await expect(page.locator(".ops-regional")).toContainText("120 / 120");
+  await expect(page.locator(".ops-regional")).toContainText("0.00 m");
+  await expect(page.locator(".ops-regional")).toContainText("1.30 m");
+  await expect(page.locator(".ops-review")).toContainText("Flood storage");
+  await page.getByRole("button", { name: /Reset/ }).click();
+  await expect(
+    page.getByRole("combobox", { name: "Release plan" }),
+  ).toHaveValue("staged");
+  await expect(page.locator(".ops-regional")).not.toContainText("1.30 m");
 });

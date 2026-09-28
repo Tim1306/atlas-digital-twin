@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { onMounted, onBeforeUnmount, ref } from "vue";
 import * as T from "three";
+import type { ReleasePlan } from "./regional";
+import { basinViews } from "./worlds/basinTerrain";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { disposeThreeScene } from "../../utils/threeResources";
+import { useI18n } from "vue-i18n";
 import { useUiStore } from "../../stores/ui";
 import { qualityProfiles, QualitySampler } from "./quality";
 import type { Quality } from "./quality";
@@ -27,7 +30,7 @@ const props = defineProps<{
   autoQuality: boolean;
   view: string;
   viewRevision: number;
-  strategy?: "staged" | "rapid";
+  strategy?: ReleasePlan;
   cutaway?: boolean;
 }>();
 const emit = defineEmits<{
@@ -42,6 +45,7 @@ const container = ref<HTMLElement | null>(null),
     { id: string; label: string; x: number; y: number; visible: boolean }[]
   >([]);
 const ui = useUiStore();
+const { locale } = useI18n();
 let destroy = () => {};
 onMounted(() => {
   if (!container.value) return;
@@ -66,33 +70,52 @@ onMounted(() => {
     renderer.toneMappingExposure = 1.15;
     renderer.shadowMap.type = T.PCFSoftShadowMap;
     host.prepend(renderer.domElement);
+    const basin = props.domain === "basin";
     const scene = new T.Scene();
-    scene.background = new T.Color(0x081426);
-    scene.fog = new T.FogExp2(0x071323, 0.009);
+    scene.background = new T.Color(basin ? 0x122932 : 0x081426);
+    scene.fog = new T.FogExp2(
+      basin ? 0x16333b : 0x071323,
+      basin ? 0.0012 : 0.009,
+    );
     cleanups.push(() => disposeThreeScene(scene));
-    const camera = new T.PerspectiveCamera(43, 1, 0.1, 160);
+    const camera = new T.PerspectiveCamera(
+      basin ? 48 : 43,
+      1,
+      0.1,
+      basin ? 1100 : 160,
+    );
     camera.position.set(29, 25, 32);
+    if (basin) camera.position.copy(basinViews.overview.position);
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.target.set(0, 2, 0);
+    if (basin) controls.target.copy(basinViews.overview.target);
     controls.minDistance = 12;
-    controls.maxDistance = 110;
+    controls.maxDistance = basin ? 620 : 110;
     controls.maxPolarAngle = Math.PI * 0.47;
     cleanups.push(() => controls.dispose());
-    const hemi = new T.HemisphereLight(0xb7d8ff, 0x121e3c, 2.1);
+    const hemi = new T.HemisphereLight(
+      basin ? 0xc4dde1 : 0xb7d8ff,
+      basin ? 0x31463b : 0x121e3c,
+      2.1,
+    );
     scene.add(hemi);
-    const key = new T.DirectionalLight(0xb0d4ff, 3.5);
-    key.position.set(8, 22, 12);
+    const key = new T.DirectionalLight(
+      basin ? 0xffefd3 : 0xb0d4ff,
+      basin ? 2.6 : 3.5,
+    );
+    key.position.set(basin ? -100 : 8, basin ? 170 : 22, basin ? 100 : 12);
     key.castShadow = true;
     key.shadow.mapSize.set(2048, 2048);
-    key.shadow.camera.left = key.shadow.camera.bottom = -22;
-    key.shadow.camera.right = key.shadow.camera.top = 22;
+    key.shadow.camera.left = key.shadow.camera.bottom = basin ? -180 : -22;
+    key.shadow.camera.right = key.shadow.camera.top = basin ? 180 : 22;
+    if (basin) key.shadow.camera.far = 600;
     key.shadow.normalBias = 0.04;
     scene.add(key);
     cleanups.push(() => key.dispose());
     const rim = new T.DirectionalLight(
-      props.domain === "fire" ? 0xff8b53 : 0x9179ff,
-      2.5,
+      basin ? 0x8ebfc9 : props.domain === "fire" ? 0xff8b53 : 0x9179ff,
+      basin ? 0.7 : 2.5,
     );
     rim.position.set(-12, 10, -10);
     scene.add(rim);
@@ -236,18 +259,15 @@ onMounted(() => {
         move = 0;
         const anchor = world.anchors.find((a) => a.id === props.view);
         endTarget.copy(anchor?.position ?? world.focus);
-        if (props.view === "top")
-          endPosition.set(
-            0,
-            props.domain === "basin" || props.domain === "district-fire"
-              ? 65
-              : 46,
-            0.1,
-          );
+        if (basin) {
+          const pose = basinViews[props.view] ?? basinViews.overview;
+          endTarget.copy(pose.target);
+          endPosition.copy(pose.position);
+        } else if (props.view === "top")
+          endPosition.set(0, props.domain === "district-fire" ? 65 : 46, 0.1);
         else if (anchor)
           endPosition.copy(endTarget).add(new T.Vector3(15, 11, 17));
-        else if (props.domain === "basin" || props.domain === "district-fire")
-          endPosition.set(43, 36, 47);
+        else if (props.domain === "district-fire") endPosition.set(43, 36, 47);
         else if (props.domain === "phm") endPosition.set(21, 16, 24);
         else if (props.domain === "fire") endPosition.set(26, 22, 28);
         else endPosition.set(25, 25, 28);
@@ -267,7 +287,7 @@ onMounted(() => {
           const p = a.position.clone().project(camera);
           return {
             id: a.id,
-            label: a.label,
+            label: locale.value === "zh" ? (a.labelZh ?? a.label) : a.label,
             x: (p.x * 0.5 + 0.5) * width,
             y: (-0.5 * p.y + 0.5) * height,
             visible: p.z < 1 && Math.abs(p.x) < 0.94 && Math.abs(p.y) < 0.85,

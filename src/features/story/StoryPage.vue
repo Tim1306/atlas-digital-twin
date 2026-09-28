@@ -5,7 +5,7 @@ import { useI18n } from "vue-i18n";
 import { useCampusStore } from "../../stores/campus";
 import { useAuthStore } from "../../stores/auth";
 import { repositories, dataSource } from "../../api/repositories";
-import { basinImpact, fireDeployment } from "./regional";
+import { basinImpact, fireDeployment, releasePlans } from "./regional";
 import type { ReleasePlan } from "./regional";
 import { ScenarioRun } from "./ScenarioRun";
 import { scenarios, phases, phaseNames } from "./scenarios";
@@ -226,7 +226,11 @@ function duration(a: number, b: number) {
 }
 </script>
 <template>
-  <section class="ops-page" :style="{ '--ops-accent': config.accent }">
+  <section
+    class="ops-page"
+    :class="{ 'ops-basin': domain === 'basin' }"
+    :style="{ '--ops-accent': config.accent }"
+  >
     <header class="ops-heading">
       <div>
         <p class="ops-kicker">ATLAS / OPERATIONS THEATER</p>
@@ -291,6 +295,17 @@ function duration(a: number, b: number) {
           <small>{{ C("交互式三维演练", "INTERACTIVE 3D EXERCISE") }}</small>
         </div>
         <div class="ops-views">
+          <template v-if="domain === 'basin'">
+            <button :class="{ active: view === 'pump' }" @click="focus('pump')">
+              {{ C("沿江城区", "Riverside city") }}
+            </button>
+            <button
+              :class="{ active: view === 'retention' }"
+              @click="focus('retention')"
+            >
+              {{ C("滞洪区", "Flood storage area") }}
+            </button>
+          </template>
           <button
             v-if="domain === 'district-fire'"
             :aria-pressed="cutaway"
@@ -418,27 +433,36 @@ function duration(a: number, b: number) {
               :disabled="run.index >= 3 || !authorized || dataSource !== 'mock'"
               :aria-label="C('泄洪方案', 'Release plan')"
             >
-              <option value="staged">
-                {{ C("分阶段泄洪", "Staged release") }}
-              </option>
-              <option value="rapid">
-                {{ C("快速泄洪", "Rapid release") }}
+              <option
+                v-for="(plan, key) in releasePlans"
+                :key="key"
+                :value="key"
+              >
+                {{ L(plan) }}
               </option>
             </select></label
           >
           <p>
             {{
               C(
-                "情景预演：快速方案下泄更大，下游积水风险更高。",
-                "Scenario: rapid release increases downstream flooding risk.",
+                "比较预泄、梯级错峰与分洪蓄滞，执行后锁定方案。",
+                "Compare advance release, staggered cascade and flood storage; the plan locks on dispatch.",
               )
             }}
           </p>
           <dl>
+            <dt>{{ C("方案积水峰值", "Scenario flood peak") }}</dt>
+            <dd>{{ basin.peakDepth.toFixed(2) }} m</dd>
+            <dt>{{ C("排涝泵组", "Drainage pumps") }}</dt>
+            <dd>{{ basin.pumpRunning ? "3 / 3" : "0 / 3" }}</dd>
+            <dt>{{ C("下级库水位", "Lower reservoir") }}</dt>
+            <dd>{{ basin.lowerLevel.toFixed(1) }} m</dd>
             <dt>{{ C("下泄流量", "Discharge") }}</dt>
             <dd>{{ basin.discharge }} m³/s</dd>
             <dt>{{ C("城镇积水深度", "Town flood depth") }}</dt>
             <dd>{{ basin.depth.toFixed(2) }} m</dd>
+            <dt>{{ C("滞洪区蓄水", "Flood storage depth") }}</dt>
+            <dd>{{ basin.storageDepth.toFixed(2) }} m</dd>
             <dt>{{ C("完成转移", "Evacuated") }}</dt>
             <dd>{{ basin.evacuated }} / 120</dd>
           </dl>
@@ -615,12 +639,8 @@ function duration(a: number, b: number) {
     <section v-if="closed" class="ops-review">
       <p v-if="domain === 'basin'">
         {{ C("本轮方案：", "Selected plan: ")
-        }}{{
-          releasePlan === "staged"
-            ? C("分阶段泄洪", "Staged release")
-            : C("快速泄洪", "Rapid release")
-        }}
-        · {{ C("下游情景风险峰值", "Downstream scenario risk peak") }}
+        }}{{ L(releasePlans[releasePlan]) }} ·
+        {{ C("下游情景风险峰值", "Downstream scenario risk peak") }}
         {{ basin.peakDepth.toFixed(2) }} m
       </p>
       <header>

@@ -1,4 +1,5 @@
 import * as T from "three";
+import type { ReleasePlan } from "../regional";
 import type { Phase } from "../scenarios";
 export interface WorldState {
   phase: Phase;
@@ -9,12 +10,13 @@ export interface WorldState {
   time: number;
   delta: number;
   budget: number;
-  strategy?: "staged" | "rapid";
+  strategy?: ReleasePlan;
   cutaway?: boolean;
 }
 export interface SiteAnchor {
   id: string;
   label: string;
+  labelZh?: string;
   position: T.Vector3;
 }
 export interface StoryWorld {

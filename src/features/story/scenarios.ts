@@ -192,10 +192,10 @@ export const scenarios: Record<Domain, Scenario> = {
   basin: {
     title: words("流域防洪 · 联合调度", "Basin · Flood coordination"),
     subtitle: words(
-      "水库水位监测 / 洪水演进 / 城镇淹没 / 人员转移",
-      "Reservoir monitoring / Flood propagation / Inundation / Evacuation",
+      "山地流域 / 梯级水库 / 沿江城市 / 分洪蓄滞",
+      "Mountain catchment / Cascade reservoirs / Riverside city / Flood storage",
     ),
-    asset: "BASIN / RESERVOIR-01",
+    asset: "NORTH RIVER / CASCADE SYSTEM",
     deviceId: "device-1",
     zoneId: "zone-1",
     accent: "#57dbe9",
@@ -209,8 +209,8 @@ export const scenarios: Record<Domain, Scenario> = {
     action: words("执行调度与转移", "Execute release and evacuation"),
     owner: words("流域防汛指挥组", "Basin response command"),
     outcome: words(
-      "水库回落至安全水位，城镇积水消退，120 名模拟转移对象完成安置。",
-      "Reservoir returned to safe level, town flooding receded and 120 simulated evacuees reached shelter.",
+      "梯级水库完成调度，沿江城区积水消退，120 名模拟转移对象到达安置点。",
+      "Cascade dispatch completed, city flooding receded and 120 simulated evacuees reached shelter.",
     ),
     narration: {
       monitor: words(
@@ -222,8 +222,8 @@ export const scenarios: Record<Domain, Scenario> = {
         "Reservoir exceeds the flood limit; low roads begin flooding and affected areas are marked.",
       ),
       confirmed: words(
-        "确认库区及下游风险，比较分阶段泄洪与快速泄洪的示意影响。",
-        "Confirm upstream and downstream risks; compare staged and rapid release scenarios.",
+        "研判上下游风险，选择提前预泄、梯级错峰或启用下游滞洪区。",
+        "Assess the cascade and city; choose advance release, staggered dispatch or downstream storage.",
       ),
       handling: words(
         "执行泄洪，观察洪水向下游演进；封闭积水道路、启动泵站并转移人员。",

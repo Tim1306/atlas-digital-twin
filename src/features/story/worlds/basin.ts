@@ -1,231 +1,494 @@
 import * as T from "three";
-import {
-  block,
-  mesh,
-  metal,
-  glow,
-  building,
-  pipe,
-  route,
-  ring,
-  particles,
-} from "./primitives";
+import { block, mesh, pipe, ring, particles, route } from "./primitives";
 import type { StoryWorld } from "./primitives";
 import { basinImpact } from "../regional";
+import {
+  riverX,
+  riverWidth,
+  terrainHeight,
+  terrainGeometry,
+} from "./basinTerrain";
+import {
+  basinWaterMaterial,
+  riverGeometry,
+  floodGeometry,
+  tributaryGeometry,
+} from "./basinWater";
+const matte = (color: T.ColorRepresentation) =>
+  new T.MeshStandardMaterial({ color, roughness: 0.83, metalness: 0.08 });
+interface Structure {
+  x: number;
+  y: number;
+  z: number;
+  w: number;
+  h: number;
+  d: number;
+  color: number;
+}
+function batch(group: T.Group, parts: Structure[]) {
+  const instances = new T.InstancedMesh(
+      new T.BoxGeometry(1, 1, 1),
+      matte(0xffffff),
+      parts.length,
+    ),
+    dummy = new T.Object3D();
+  parts.forEach((p, i) => {
+    dummy.position.set(p.x, p.y, p.z);
+    dummy.scale.set(p.w, p.h, p.d);
+    dummy.updateMatrix();
+    instances.setMatrixAt(i, dummy.matrix);
+    instances.setColorAt(i, new T.Color(p.color));
+  });
+  instances.castShadow = true;
+  instances.receiveShadow = true;
+  group.add(instances);
+  return instances;
+}
 export function basinWorld(): StoryWorld {
-  const group = new T.Group(),
-    ground = new T.PlaneGeometry(48, 42, 100, 90);
-  ground.rotateX(-Math.PI / 2);
-  const heights = ground.attributes.position,
-    colors: number[] = [];
-  for (let i = 0; i < heights.count; i++) {
-    const x = heights.getX(i),
-      z = heights.getZ(i);
-    const hills =
-      7 * Math.exp(-((x + 19) ** 2 + (z + 12) ** 2) / 42) +
-      5 * Math.exp(-((x + 8) ** 2 + (z + 19) ** 2) / 25) +
-      4 * Math.exp(-((x - 13) ** 2 + (z + 15) ** 2) / 40);
-    const lakeDistance = Math.hypot((x + 11) / 1.05, z + 8);
-    const shore = T.MathUtils.smoothstep(lakeDistance, 6, 8);
-    const h =
-      0.12 +
-      hills * shore * (0.85 + 0.15 * Math.sin(x * 1.3) * Math.cos(z * 0.8));
-    heights.setY(i, h);
-    const c = new T.Color().setHSL(0.47 - h * 0.012, 0.25, 0.15 + h * 0.018);
-    colors.push(c.r, c.g, c.b);
-  }
-  ground.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
-  ground.computeVertexNormals();
+  const group = new T.Group();
   mesh(
     group,
-    ground,
+    terrainGeometry(),
     new T.MeshStandardMaterial({
       vertexColors: true,
-      roughness: 0.92,
-      metalness: 0.08,
+      roughness: 0.98,
+      metalness: 0,
     }),
   );
-  block(group, 48, 0.85, 42, metal(0x15283a), 0, -0.4);
-  for (const z of [-21, 21])
-    block(group, 48, 0.025, 0.035, glow(0x56cbd7, 0.8), 0, 0.06, z);
-  for (const x of [-24, 24])
-    block(group, 0.035, 0.025, 42, glow(0x56cbd7, 0.8), x, 0.06, 0);
-  const waterMaterial = new T.ShaderMaterial({
-    transparent: true,
-    side: T.DoubleSide,
-    uniforms: { time: { value: 0 } },
-    vertexShader: `uniform float time; varying vec3 p; void main(){p=position;vec3 q=position;q.y+=.045*sin(q.x*2.0+time*1.5)+.025*cos(q.z*3.0-time);gl_Position=projectionMatrix*modelViewMatrix*vec4(q,1.0);}`,
-    fragmentShader: `uniform float time;varying vec3 p;void main(){float streak=pow(max(0.0,sin(p.x*5.0+p.z*3.0-time*2.0)),12.0);gl_FragColor=vec4(vec3(.025,.24,.33)+streak*vec3(.07,.25,.3),.92);}`,
-  });
-  const lakeGeometry = new T.CircleGeometry(7, 80);
-  lakeGeometry.rotateX(-Math.PI / 2);
-  const lake = mesh(group, lakeGeometry, waterMaterial, -11, 1, -8);
-  lake.scale.set(1.05, 1, 1);
-  const riverCurve = new T.CatmullRomCurve3([
-    new T.Vector3(-3, 0.22, -7),
-    new T.Vector3(1, 0.22, -4),
-    new T.Vector3(2, 0.22, 1),
-    new T.Vector3(6, 0.22, 6),
-    new T.Vector3(9, 0.22, 12),
-    new T.Vector3(17, 0.22, 20),
-  ]);
-  const riverPoints = riverCurve.getPoints(100),
-    riverGeometry = new T.BufferGeometry(),
-    vertices: number[] = [],
-    indices: number[] = [];
-  riverPoints.forEach((p, i) => {
-    const direction = riverCurve.getTangent(i / 100),
-      normal = new T.Vector3(-direction.z, 0, direction.x);
-    for (const side of [-1, 1]) {
-      const v = p.clone().addScaledVector(normal, side * 1.15);
-      vertices.push(v.x, v.y, v.z);
+  const waterMaterial = basinWaterMaterial(),
+    water = mesh(group, riverGeometry(), waterMaterial);
+  water.castShadow = false;
+  mesh(group, tributaryGeometry(), waterMaterial).castShadow = false;
+  const cityMaterial = basinWaterMaterial(true),
+    retentionMaterial = basinWaterMaterial(true);
+  const cityWater = mesh(group, floodGeometry(18, 89, 3, 91), cityMaterial),
+    retentionWater = mesh(
+      group,
+      floodGeometry(-73, -7, 73, 135, true),
+      retentionMaterial,
+    );
+  cityWater.castShadow = retentionWater.castShadow = false;
+  const concrete = matte(0xaaa99a),
+    steel = matte(0x3a5057),
+    road = matte(0x454f4e);
+  const gates: T.Mesh[][] = [],
+    jets: ReturnType<typeof particles>[] = [];
+  for (const [index, z] of [-86, -16].entries()) {
+    const x = riverX(z),
+      up = index === 0 ? 23 : 13,
+      down = up - 10,
+      width = riverWidth(z) * 2 + 7;
+    block(group, width, 9.5, 3.8, concrete, x, down + 4.8, z);
+    block(group, width + 2, 0.7, 5.5, concrete, x, up + 0.8, z);
+    const set: T.Mesh[] = [];
+    for (let j = -1; j <= 1; j++) {
+      block(group, 3.4, 7.5, 0.15, steel, x + j * 4, up - 3, z + 2);
+      set.push(
+        block(
+          group,
+          2.8,
+          5.5,
+          0.35,
+          matte(0x829397),
+          x + j * 4,
+          up - 2,
+          z + 2.2,
+        ),
+      );
+      block(group, 0.3, 3.5, 0.3, steel, x + j * 4, up + 2, z);
+      const jet = particles(group, "spray", 0xc0efeb, 160);
+      jet.points.position.set(x + j * 4, up - 4, z + 2.5);
+      jet.points.rotation.y = Math.PI / 2;
+      jet.points.scale.set(2, 2, 2);
+      jets.push(jet);
     }
-    if (i < 100) {
-      const n = i * 2;
-      indices.push(n, n + 1, n + 2, n + 1, n + 3, n + 2);
-    }
-  });
-  riverGeometry.setAttribute(
-    "position",
-    new T.Float32BufferAttribute(vertices, 3),
-  );
-  riverGeometry.setIndex(indices);
-  riverGeometry.computeVertexNormals();
-  const river = mesh(group, riverGeometry, waterMaterial);
-  const floodFlow = route(
-    group,
-    riverPoints.map((p) => p.clone().add(new T.Vector3(0, 0.12, 0))),
-    0x6bdef0,
-    30,
-  );
-  const concrete = metal(0x708695, 0.65),
-    gates: T.Mesh[] = [];
-  block(group, 1, 3.5, 12, concrete, -3.7, 1.7, -8);
-  block(group, 1.7, 0.25, 12.7, metal(0xa0b4ba), -3.7, 3.6, -8);
-  for (const z of [-12, -8, -4]) {
-    const gate = block(group, 0.15, 2, 2.1, metal(0x286176), -3.12, 1.5, z);
-    gates.push(gate);
-    block(group, 0.16, 1.3, 0.16, glow(0x81dce5, 0.65), -3.7, 4.1, z);
+    gates.push(set);
+    block(group, 5, 3, 4, matte(0x8b9e9c), x + width / 2 - 3, up + 2.5, z - 1);
+    for (const dz of [-2.6, 2.6])
+      block(group, width, 0.3, 0.18, steel, x, up + 1.7, z + dz);
   }
-  const release = particles(group, "spray", 0x8cebff, 500);
-  release.points.position.set(-3, 1.2, -8);
-  release.points.rotation.y = -0.2;
-  for (let row = 0; row < 3; row++)
-    for (let col = 0; col < 4; col++) {
-      const x = 8 + col * 3.4,
-        z = -1 + row * 4;
-      building(group, x, z, 2.1, 2.2, 2.1 + ((col + row) % 3) * 0.7);
+  const structures: Structure[] = [];
+  const add = (
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    color: number,
+  ) => structures.push({ x, y, z, w, h, d, color });
+  for (let row = 0; row < 12; row++)
+    for (let col = 0; col < 9; col++) {
+      const x = 35 + col * 6,
+        z = 4 + row * 6.3;
+      if ((row > 8 && col > 4) || (col === 4 && row % 4 === 0)) continue;
+      const h =
+          3 +
+          ((row * 7 + col * 11) % 9) * 0.85 +
+          (col > 3 && col < 7 && row > 3 && row < 8 ? 10 : 0),
+        y = terrainHeight(x, z),
+        w = 3.1 + (col % 2) * 0.8,
+        d = 3.3;
+      add(
+        x,
+        y + h / 2,
+        z,
+        w,
+        h,
+        d,
+        [0x9caeac, 0x7e989f, 0xbab8a2, 0x8ba0ad][(row + col) % 4],
+      );
+      add(x, y + h + 0.2, z, w + 0.3, 0.35, d + 0.3, 0xd2d2be);
+      for (let f = 1; f < h; f += 1.5) {
+        add(x, y + f, z + d / 2 + 0.025, w * 0.85, 0.45, 0.04, 0x2c515b);
+        add(x + w / 2 + 0.025, y + f, z, 0.04, 0.45, d * 0.8, 0x345c66);
+      }
     }
-  for (const z of [-3, 3, 7, 11])
-    block(group, 17, 0.06, 0.8, metal(0x2e4257), 13, 0.21, z);
-  block(group, 0.85, 0.06, 17, metal(0x2e4257), 14, 0.21, 4);
-  block(group, 6, 0.12, 4, metal(0x1e3b50), 4, 0.19, 12);
-  block(group, 5, 0.1, 0.9, metal(0x132539), 4, 0.24, 12);
-  const inundation = block(
+  // 老城区采用低层街坊，工业区使用大跨度厂房，与中心城区形成尺度差异。
+  for (let r = 0; r < 6; r++)
+    for (let c = 0; c < 6; c++) {
+      const x = -68 + c * 6,
+        z = 35 + r * 6,
+        h = 2 + ((r + c) % 3),
+        y = terrainHeight(x, z);
+      add(x, y + h / 2, z, 4, h, 3.5, 0xb7aa8f);
+      add(x, y + h + 0.25, z, 4.3, 0.5, 3.8, 0x925d42);
+    }
+  for (let r = 0; r < 3; r++)
+    for (let c = 0; c < 3; c++) {
+      const x = 99 + c * 12,
+        z = 78 + r * 14,
+        y = terrainHeight(x, z);
+      add(x, y + 2.2, z, 9, 4.4, 10, 0x829692);
+      add(x, y + 4.6, z, 9.3, 0.3, 10.3, 0xb5beb4);
+      add(x + 3, y + 7, z - 3, 1.2, 7, 1.2, 0xb9b0a0);
+    }
+  batch(group, structures);
+  const streets: Structure[] = [];
+  for (let x = 31; x < 91; x += 6)
+    streets.push({
+      x,
+      y: 5.22,
+      z: 42,
+      w: 1.5,
+      h: 0.08,
+      d: 86,
+      color: 0x475554,
+    });
+  for (let z = 0; z < 86; z += 6.3)
+    streets.push({
+      x: 59,
+      y: 5.24,
+      z,
+      w: 59,
+      h: 0.08,
+      d: 1.55,
+      color: 0x475554,
+    });
+  batch(group, streets);
+  // 沿江道路和堤防随河道弯曲，桥梁连接两岸。
+  for (const side of [-1, 1]) {
+    const points: T.Vector3[] = [];
+    for (let z = 0; z <= 110; z += 2)
+      points.push(
+        new T.Vector3(riverX(z) + side * (riverWidth(z) + 2.5), 5.35, z),
+      );
+    pipe(group, points, 0.45, concrete);
+  }
+  for (const z of [18, 66]) {
+    const x = riverX(z),
+      span = riverWidth(z) * 2 + 17;
+    block(group, span, 0.5, 4, road, x, 7.1, z);
+    for (const dx of [-span * 0.3, span * 0.3]) {
+      block(group, 0.8, 10, 0.8, concrete, x + dx, 7.7, z);
+      for (const dz of [-1.7, 1.7])
+        pipe(
+          group,
+          [
+            new T.Vector3(x - span / 2, 7.5, z + dz),
+            new T.Vector3(x + dx, 12.7, z + dz),
+            new T.Vector3(x + span / 2, 7.5, z + dz),
+          ],
+          0.08,
+          steel,
+        );
+    }
+  }
+  const hospitalX = 72,
+    hospitalZ = 77;
+  block(group, 14, 4.5, 9, matte(0xdfdfcd), hospitalX, 7.4, hospitalZ);
+  block(group, 5, 7, 6, matte(0xa4b9bc), hospitalX, 8.7, hospitalZ);
+  const cross = matte(0xd45f4c);
+  block(group, 2, 0.1, 0.65, cross, hospitalX, 12.3, hospitalZ);
+  block(group, 0.65, 0.1, 2, cross, hospitalX, 12.35, hospitalZ);
+  const shelterX = 77,
+    shelterZ = 95;
+  block(
     group,
-    12,
-    0.09,
+    18,
+    0.15,
     11,
-    new T.MeshBasicMaterial({
-      color: 0x239fd6,
-      transparent: true,
-      opacity: 0.55,
-      depthWrite: false,
-    }),
-    10,
-    0.35,
-    6,
+    matte(0x5d8270),
+    shelterX,
+    terrainHeight(shelterX, shelterZ) + 0.1,
+    shelterZ,
   );
-  const pump = mesh(
-    group,
-    new T.CylinderGeometry(0.6, 0.6, 1, 24),
-    metal(0x4b95a4),
-    4,
-    0.7,
-    11,
-  );
-  const rotor = ring(group, 0.45, glow(0x60f5dd), 4, 1.3, 11, 0.06);
+  for (let i = 0; i < 6; i++) {
+    const tent = mesh(
+      group,
+      new T.ConeGeometry(1.8, 1.4, 4),
+      matte(0xe4dec2),
+      shelterX - 6 + (i % 3) * 5,
+      6.3,
+      shelterZ - 2 + Math.floor(i / 3) * 4,
+    );
+    tent.rotation.y = Math.PI / 4;
+  }
+  // 下游滞洪区由田块、围堤和分洪渠组成。
+  const fields: Structure[] = [];
+  for (let r = 0; r < 5; r++)
+    for (let c = 0; c < 5; c++) {
+      const x = -64 + c * 10,
+        z = 81 + r * 10;
+      fields.push({
+        x,
+        y: 3.62,
+        z,
+        w: 9.2,
+        h: 0.08,
+        d: 9.2,
+        color: (r + c) % 2 ? 0x667848 : 0x859065,
+      });
+    }
+  batch(group, fields);
   pipe(
     group,
     [
-      new T.Vector3(4, 0.5, 12),
-      new T.Vector3(5, 1.1, 12),
-      new T.Vector3(8, 0.4, 13),
+      new T.Vector3(-72, 5, 74),
+      new T.Vector3(-72, 5, 137),
+      new T.Vector3(-12, 5, 137),
     ],
-    0.15,
-    metal(0x9bb7bf),
+    0.6,
+    matte(0x92977a),
   );
-  const shelter = block(group, 5, 0.1, 4, metal(0x346557), 18, 0.3, 15);
-  ring(group, 1.6, glow(0x81f1b6, 1), 18, 0.4, 15);
-  const evacuation = route(
+  pipe(
     group,
     [
-      new T.Vector3(12, 0.5, 5),
-      new T.Vector3(14, 0.5, 7),
-      new T.Vector3(17, 0.5, 11),
-      new T.Vector3(18, 0.5, 15),
+      new T.Vector3(riverX(87), 3.6, 87),
+      new T.Vector3(-12, 3.6, 89),
+      new T.Vector3(-35, 3.6, 98),
     ],
-    0x7ee9ad,
-    20,
+    1.1,
+    matte(0x318e97),
   );
-  const rain = particles(group, "rain", 0x88bbd2, 1000);
-  rain.points.scale.set(1.5, 1.4, 1.5);
-  const closure = block(group, 3, 0.15, 0.2, glow(0xffa45d, 1.3), 14, 0.6, 7);
+  const diversionGate = block(group, 1.1, 3.3, 8, steel, -12, 5, 89);
+  const pumps: T.Mesh[] = [];
+  for (let i = 0; i < 3; i++) {
+    const z = 48 + i * 3;
+    block(group, 3, 2.4, 2, matte(0x90aca8), 29, 6.5, z);
+    pumps.push(ring(group, 0.7, matte(0x6fe1d9), 29, 7.9, z, 0.12));
+  }
+  const transferCurve = new T.CatmullRomCurve3([
+    new T.Vector3(31, 6, 42),
+    new T.Vector3(31, 6, 80),
+    new T.Vector3(58, 6, 88),
+    new T.Vector3(77, 6, 95),
+  ]);
+  const transfer = route(group, transferCurve.getPoints(40), 0xbce6b7, 28);
+  const coaches = Array.from({ length: 3 }, () => {
+    const vehicle = new T.Group();
+    group.add(vehicle);
+    block(vehicle, 3.6, 1.3, 1.4, matte(0xf0be62), 0, 0.8);
+    block(vehicle, 2.8, 0.45, 1.45, matte(0x354f59), 0, 1.08);
+    for (const x of [-1.1, 1.1])
+      for (const z of [-0.75, 0.75])
+        mesh(
+          vehicle,
+          new T.SphereGeometry(0.28, 8, 6),
+          matte(0x263538),
+          x,
+          0.3,
+          z,
+        );
+    return vehicle;
+  });
+  block(group, 4, 0.12, 7, road, 31, 3.95, 58);
+  for (const x of [28.7, 33.3])
+    block(group, 0.35, 1.6, 8, concrete, x, 4.5, 58);
+  for (const z of [52, 64]) {
+    const ramp = block(group, 4, 0.12, 5, road, 31, 4.55, z);
+    ramp.rotation.x = z < 58 ? 0.22 : -0.22;
+  }
+  const barricades = [42, 60].map((z) =>
+    block(group, 3, 0.5, 0.35, matte(0xffaa55), 31, 5.8, z),
+  );
+  const outflows = [48, 51, 54].map((z) => {
+    const jet = particles(group, "spray", 0xa5e3e4, 120);
+    jet.points.position.set(28, 6, z);
+    jet.points.rotation.y = Math.PI;
+    jet.points.scale.set(1.5, 1.1, 1.5);
+    return jet;
+  });
+  const residents = new T.InstancedMesh(
+    new T.CapsuleGeometry(0.13, 0.4, 3, 5),
+    matte(0xe5d294),
+    120,
+  );
+  group.add(residents);
+  const resident = new T.Object3D();
+  const trees = new T.InstancedMesh(
+      new T.IcosahedronGeometry(1, 0),
+      matte(0x294f3a),
+      4200,
+    ),
+    dummy = new T.Object3D();
+  let treeCount = 0;
+  for (let i = 0; i < 10000 && treeCount < 4200; i++) {
+    const x = Math.sin(i * 127.1) * 176,
+      z = Math.cos(i * 311.7) * 220;
+    if (
+      (z > 0 && x > riverX(z) - 13) ||
+      (z > 66 && x > -78 && x < 0) ||
+      Math.abs(x - riverX(z)) < riverWidth(z) + 5
+    )
+      continue;
+    const y = terrainHeight(x, z),
+      size = 0.8 + (i % 9) * 0.13;
+    dummy.position.set(x, y + size, z);
+    dummy.scale.set(size, size * 1.9, size);
+    dummy.rotation.y = i;
+    dummy.updateMatrix();
+    trees.setMatrixAt(treeCount, dummy.matrix);
+    trees.setColorAt(
+      treeCount,
+      new T.Color().setHSL(0.31 + (i % 5) * 0.008, 0.25, 0.17 + (i % 7) * 0.01),
+    );
+    treeCount++;
+  }
+  trees.count = treeCount;
+  trees.receiveShadow = true;
+  group.add(trees);
+  const rain = particles(group, "rain", 0xb1d5d9, 1400);
+  rain.points.position.set(0, 30, -85);
+  rain.points.scale.set(8, 5, 8);
+  const pulse = ring(
+    group,
+    24,
+    new T.MeshBasicMaterial({
+      color: 0x78d9df,
+      transparent: true,
+      opacity: 0.55,
+    }),
+    riverX(-110),
+    27,
+    -110,
+    0.18,
+  );
   return {
     group,
-    focus: new T.Vector3(0, 0, 0),
+    focus: new T.Vector3(0, 10, -12),
     anchors: [
       {
         id: "reservoir",
-        label: "RESERVOIR / 193.5 m",
-        position: new T.Vector3(-11, 4, -8),
+        label: "01 / UPPER RESERVOIR",
+        labelZh: "01 / 上游水库",
+        position: new T.Vector3(riverX(-104), 32, -104),
+      },
+      {
+        id: "cascade",
+        label: "02 / CASCADE DAM",
+        labelZh: "02 / 梯级枢纽",
+        position: new T.Vector3(riverX(-22), 23, -22),
       },
       {
         id: "pump",
-        label: "TOWN / FLOOD ZONE",
-        position: new T.Vector3(11, 4, 5),
+        label: "03 / RIVERSIDE CITY",
+        labelZh: "03 / 沿江城区",
+        position: new T.Vector3(58, 29, 39),
       },
-      { id: "dam", label: "DAM / RELEASE", position: new T.Vector3(-3, 5, -8) },
+      {
+        id: "retention",
+        label: "04 / FLOOD STORAGE",
+        labelZh: "04 / 下游滞洪区",
+        position: new T.Vector3(-42, 8, 106),
+      },
       {
         id: "shelter",
-        label: "SHELTER / 120",
-        position: new T.Vector3(18, 2, 15),
+        label: "05 / HOSPITAL & SHELTER",
+        labelZh: "05 / 医院与安置点",
+        position: new T.Vector3(75, 16, 83),
       },
     ],
     update(s) {
-      const impact = basinImpact(s.phase, s.progress, s.strategy ?? "staged");
+      const impact = basinImpact(s.phase, s.progress, s.strategy ?? "staged"),
+        active = s.phase === "handling";
       waterMaterial.uniforms.time.value = s.time;
-      lake.position.y = 0.5 + (s.value - 188) * 0.2;
-      river.position.y = impact.depth * 0.18;
-      const active = s.phase === "handling";
-      gates.forEach(
-        (g) =>
-          (g.position.y = T.MathUtils.damp(
-            g.position.y,
-            active ? 2.5 : 1.5,
-            3,
-            s.delta,
-          )),
+      waterMaterial.uniforms.rise.value = s.started ? s.severity * 1.1 : 0;
+      waterMaterial.uniforms.front.value = impact.front;
+      for (const material of [cityMaterial, retentionMaterial])
+        material.uniforms.time.value = s.time;
+      cityMaterial.uniforms.level.value = 5.1 + impact.depth;
+      cityMaterial.uniforms.extent.value =
+        impact.depth > 0.03 ? Math.min(1, impact.depth * 0.82) : 0;
+      cityWater.visible = impact.depth > 0.03;
+      retentionMaterial.uniforms.level.value = 3.65 + impact.storageDepth;
+      retentionMaterial.uniforms.extent.value = Math.min(
+        1,
+        impact.storageDepth,
       );
-      floodFlow(s.time, s.started);
-      release.update(s.time, active ? 0.75 : 0, s.budget);
-      inundation.visible = impact.depth > 0.02;
-      inundation.position.set(
-        5 + Math.min(1, impact.depth) * 5,
-        0.25 + impact.depth * 0.25,
-        6,
+      retentionWater.visible = impact.storageDepth > 0.02;
+      gates.forEach((set, i) =>
+        set.forEach(
+          (g) =>
+            (g.position.y = T.MathUtils.damp(
+              g.position.y,
+              (i === 0 ? 21 : 11) + (active ? impact.gates[i] * 3 : 0),
+              3,
+              s.delta,
+            )),
+        ),
       );
-      inundation.scale.x = Math.max(0.01, Math.min(1, impact.depth));
-      rotor.rotation.z += active ? s.delta * 5 : 0;
-      pump.visible = true;
-      shelter.visible = true;
-      evacuation(s.time, active);
-      closure.visible = impact.depth > 0.1;
+      jets.forEach((jet, i) =>
+        jet.update(
+          s.time,
+          active ? impact.gates[Math.floor(i / 3)] * 0.8 : 0,
+          s.budget / 6,
+        ),
+      );
+      diversionGate.position.y = 5 + (impact.storageDepth > 0 ? 2 : 0);
+      pumps.forEach((p) => (p.rotation.z += active ? s.delta * 3 : 0));
+      transfer(s.time, active);
+      const recovered = s.phase === "verify" || s.phase === "closed";
+      coaches.forEach((vehicle, i) => {
+        const p = recovered
+          ? 1
+          : Math.max(0, Math.min(1, s.progress * 1.3 - i * 0.14));
+        vehicle.visible = active || recovered;
+        vehicle.position.copy(transferCurve.getPoint(p));
+        vehicle.position.x += i * 0.3;
+        const tangent = transferCurve.getTangent(p);
+        vehicle.rotation.y = -Math.atan2(tangent.z, tangent.x);
+      });
+      barricades.forEach((b) => (b.visible = impact.depth > 0.05));
+      outflows.forEach((jet) =>
+        jet.update(s.time, active ? 0.7 : 0, s.budget / 5),
+      );
+      residents.count = impact.evacuated;
+      for (let i = 0; i < impact.evacuated; i++) {
+        const x = 70 + (i % 15) * 0.65,
+          z = 92 + Math.floor(i / 15) * 0.6;
+        resident.position.set(x, terrainHeight(x, z) + 0.65, z);
+        resident.updateMatrix();
+        residents.setMatrixAt(i, resident.matrix);
+      }
+      residents.instanceMatrix.needsUpdate = true;
       rain.update(
         s.time,
-        s.started && s.phase !== "verify" && s.phase !== "closed" ? 0.6 : 0,
+        s.started && s.phase !== "closed" && s.phase !== "verify" ? 0.45 : 0,
         s.budget,
       );
+      pulse.visible = s.started && s.phase !== "closed";
+      pulse.scale.setScalar(1 + Math.sin(s.time) * 0.06);
     },
   };
 }
