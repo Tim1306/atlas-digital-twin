@@ -30,6 +30,19 @@ const basin = computed(() =>
   basinImpact(run.phase, run.fraction, releasePlan.value),
 );
 const deployment = computed(() => fireDeployment(run.phase, run.fraction));
+const districtTask = computed(() => {
+  const tasks: Record<string, [string, string]> = {
+    standby: ["态势研判 · 双站待命", "Assessment · Stations ready"],
+    dispatch: ["车辆出动 · 封控通道", "Dispatch · Secure access"],
+    supply: ["力量到场 · 建立供水", "Arrival · Establish water"],
+    rescue: ["双路控火 · 举高与疏散", "Suppression · Rescue and evacuation"],
+    overhaul: ["逐层搜查 · 人员清点", "Floor search · Accountability"],
+    complete: ["搜查完成 · 等待复核", "Search complete · Verification"],
+  };
+  return closed.value
+    ? C("事件关闭 · 现场留守", "Incident closed · Scene watch")
+    : C(...tasks[deployment.value.task]);
+});
 const quality = ref<Quality>("high"),
   autoQuality = ref(true),
   fps = ref(0),
@@ -87,8 +100,8 @@ const secondary = computed(() =>
       : domain === "district-fire"
         ? {
             label: C("任务目标", "Mission"),
-            value: C("三层火情", "Level 3 incident"),
-            unit: "T-08",
+            value: C("六层火情", "Level 6 incident"),
+            unit: "C-12",
           }
         : fireFamily
           ? {
@@ -228,7 +241,10 @@ function duration(a: number, b: number) {
 <template>
   <section
     class="ops-page"
-    :class="{ 'ops-basin': domain === 'basin' }"
+    :class="{
+      'ops-basin': domain === 'basin',
+      'ops-district': domain === 'district-fire',
+    }"
     :style="{ '--ops-accent': config.accent }"
   >
     <header class="ops-heading">
@@ -295,6 +311,20 @@ function duration(a: number, b: number) {
           <small>{{ C("交互式三维演练", "INTERACTIVE 3D EXERCISE") }}</small>
         </div>
         <div class="ops-views">
+          <template v-if="domain === 'district-fire'">
+            <button
+              :class="{ active: view === 'response' }"
+              @click="focus('response')"
+            >
+              {{ C("灭火救援", "Fireground") }}
+            </button>
+            <button
+              :class="{ active: view === 'assembly' }"
+              @click="focus('assembly')"
+            >
+              {{ C("疏散广场", "Assembly plaza") }}
+            </button>
+          </template>
           <template v-if="domain === 'basin'">
             <button :class="{ active: view === 'pump' }" @click="focus('pump')">
               {{ C("沿江城区", "Riverside city") }}
@@ -476,17 +506,32 @@ function duration(a: number, b: number) {
           </p>
         </div>
         <div v-if="domain === 'district-fire'" class="ops-regional">
+          <p class="ops-district-task">{{ districtTask }}</p>
           <dl>
             <dt>{{ C("消防力量到场", "Crews arrived") }}</dt>
-            <dd>{{ deployment.arrived }} / 2</dd>
+            <dd>{{ deployment.arrived }} / 4</dd>
             <dt>{{ C("集合点人数", "Assembly count") }}</dt>
-            <dd>{{ deployment.evacuated }} / 80</dd>
+            <dd>{{ deployment.evacuated }} / 180</dd>
+            <dt>{{ C("供水线路", "Water lines") }}</dt>
+            <dd>{{ deployment.waterLines }} / 2</dd>
+            <dt>{{ C("楼层搜查", "Floors searched") }}</dt>
+            <dd>{{ deployment.searched }} / 12</dd>
+            <dt>{{ C("举高救援", "Aerial ladder") }}</dt>
+            <dd>
+              {{
+                deployment.ladder === 1
+                  ? C("已展开", "Deployed")
+                  : deployment.ladder > 0
+                    ? C("展开中", "Deploying")
+                    : C("待命", "Standby")
+              }}
+            </dd>
           </dl>
           <p>
             {{
               C(
-                "A站主攻、B站增援；点击建筑剖切查看三层现场。",
-                "Station A responds, B reinforces; use the cutaway to inspect level 3.",
+                "双站协同，医疗接应；六层火场、双路供水与180人清点同步演示。",
+                "Two stations and medical support; level 6 suppression, dual water lines and 180-person accountability.",
               )
             }}
           </p>

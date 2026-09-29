@@ -1,3 +1,4 @@
-.ops-basin canvas {
+.ops-basin canvas,
+.ops-district canvas {
   visibility: hidden !important;
 }

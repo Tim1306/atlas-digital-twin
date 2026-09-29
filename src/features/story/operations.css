@@ -777,3 +777,74 @@
     flex-wrap: wrap;
   }
 }
+
+/* 片区消防保持街区全景可见，指挥信息沿画布边缘收纳。 */
+.ops-district {
+  padding: 22px 20px 30px;
+}
+.ops-district .ops-workspace {
+  display: block;
+  position: relative;
+}
+.ops-district .ops-stage {
+  height: max(720px, 80vh);
+}
+.ops-district .ops-command {
+  position: absolute;
+  right: 16px;
+  top: 76px;
+  bottom: 98px;
+  width: 238px;
+  box-sizing: border-box;
+  max-height: none;
+  padding: 18px;
+  background: #182531eb;
+  border: 1px solid #d8a88244;
+  border-radius: 10px;
+  backdrop-filter: blur(12px);
+}
+.ops-district .ops-command .ops-asset,
+.ops-district .ops-command h2,
+.ops-district .ops-facts {
+  display: none;
+}
+.ops-district .ops-regional {
+  margin-top: 12px;
+}
+.ops-district .ops-district-task {
+  color: #ffd1a3;
+  border-left: 2px solid #ffac70;
+  padding-left: 10px;
+}
+.ops-district .ops-telemetry {
+  width: 150px;
+  bottom: 108px;
+  background: #172733e8;
+}
+.ops-district .ops-telemetry strong {
+  font-size: 34px;
+}
+.ops-district .ops-anchor {
+  background: #182631eb;
+  border-color: #f1bc8b70;
+}
+.ops-district .ops-narration {
+  right: 18px;
+}
+@media (max-width: 1050px) {
+  .ops-district .ops-command {
+    position: static;
+    width: auto;
+    max-height: none;
+  }
+  .ops-district .ops-stage {
+    height: 690px;
+  }
+  .ops-district .ops-scene-heading {
+    top: 66px;
+  }
+  .ops-district .ops-views {
+    left: 12px;
+    flex-wrap: wrap;
+  }
+}

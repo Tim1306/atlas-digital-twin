@@ -3,6 +3,7 @@ import { onMounted, onBeforeUnmount, ref } from "vue";
 import * as T from "three";
 import type { ReleasePlan } from "./regional";
 import { basinViews } from "./worlds/basinTerrain";
+import { districtViews } from "./worlds/districtLayout";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
@@ -71,27 +72,33 @@ onMounted(() => {
     renderer.shadowMap.type = T.PCFSoftShadowMap;
     host.prepend(renderer.domElement);
     const basin = props.domain === "basin";
+    const district = props.domain === "district-fire";
+    const large = basin || district;
     const scene = new T.Scene();
-    scene.background = new T.Color(basin ? 0x122932 : 0x081426);
+    scene.background = new T.Color(
+      basin ? 0x122932 : district ? 0x101e2b : 0x081426,
+    );
     scene.fog = new T.FogExp2(
       basin ? 0x16333b : 0x071323,
-      basin ? 0.0012 : 0.009,
+      large ? 0.0012 : 0.009,
     );
     cleanups.push(() => disposeThreeScene(scene));
     const camera = new T.PerspectiveCamera(
-      basin ? 48 : 43,
+      large ? 48 : 43,
       1,
       0.1,
-      basin ? 1100 : 160,
+      large ? 1100 : 160,
     );
     camera.position.set(29, 25, 32);
     if (basin) camera.position.copy(basinViews.overview.position);
+    if (district) camera.position.copy(districtViews.overview.position);
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.target.set(0, 2, 0);
     if (basin) controls.target.copy(basinViews.overview.target);
+    if (district) controls.target.copy(districtViews.overview.target);
     controls.minDistance = 12;
-    controls.maxDistance = basin ? 620 : 110;
+    controls.maxDistance = large ? 620 : 110;
     controls.maxPolarAngle = Math.PI * 0.47;
     cleanups.push(() => controls.dispose());
     const hemi = new T.HemisphereLight(
@@ -104,18 +111,24 @@ onMounted(() => {
       basin ? 0xffefd3 : 0xb0d4ff,
       basin ? 2.6 : 3.5,
     );
-    key.position.set(basin ? -100 : 8, basin ? 170 : 22, basin ? 100 : 12);
+    key.position.set(large ? -100 : 8, large ? 170 : 22, large ? 100 : 12);
     key.castShadow = true;
     key.shadow.mapSize.set(2048, 2048);
-    key.shadow.camera.left = key.shadow.camera.bottom = basin ? -180 : -22;
-    key.shadow.camera.right = key.shadow.camera.top = basin ? 180 : 22;
-    if (basin) key.shadow.camera.far = 600;
+    key.shadow.camera.left = key.shadow.camera.bottom = large ? -180 : -22;
+    key.shadow.camera.right = key.shadow.camera.top = large ? 180 : 22;
+    if (large) key.shadow.camera.far = 600;
     key.shadow.normalBias = 0.04;
     scene.add(key);
     cleanups.push(() => key.dispose());
     const rim = new T.DirectionalLight(
-      basin ? 0x8ebfc9 : props.domain === "fire" ? 0xff8b53 : 0x9179ff,
-      basin ? 0.7 : 2.5,
+      basin
+        ? 0x8ebfc9
+        : district
+          ? 0xa2bec9
+          : props.domain === "fire"
+            ? 0xff8b53
+            : 0x9179ff,
+      basin ? 0.7 : district ? 1 : 2.5,
     );
     rim.position.set(-12, 10, -10);
     scene.add(rim);
@@ -263,11 +276,13 @@ onMounted(() => {
           const pose = basinViews[props.view] ?? basinViews.overview;
           endTarget.copy(pose.target);
           endPosition.copy(pose.position);
-        } else if (props.view === "top")
-          endPosition.set(0, props.domain === "district-fire" ? 65 : 46, 0.1);
+        } else if (district) {
+          const pose = districtViews[props.view] ?? districtViews.overview;
+          endTarget.copy(pose.target);
+          endPosition.copy(pose.position);
+        } else if (props.view === "top") endPosition.set(0, 46, 0.1);
         else if (anchor)
           endPosition.copy(endTarget).add(new T.Vector3(15, 11, 17));
-        else if (props.domain === "district-fire") endPosition.set(43, 36, 47);
         else if (props.domain === "phm") endPosition.set(21, 16, 24);
         else if (props.domain === "fire") endPosition.set(26, 22, 28);
         else endPosition.set(25, 25, 28);

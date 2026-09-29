@@ -49,13 +49,14 @@ for (const [domain, title] of [
     await expect(page.locator("canvas")).toHaveCount(1);
     await expect(page).toHaveScreenshot(`business-${domain}.png`, {
       mask: [
-        ...(domain === "basin" ? [] : [page.locator(".ops-canvas")]),
+        ...(["basin", "district-fire"].includes(domain)
+          ? []
+          : [page.locator(".ops-canvas")]),
         page.locator(".ops-time"),
       ],
-      stylePath:
-        domain === "basin"
-          ? "tests/e2e/basin-screenshot.css"
-          : undefined,
+      stylePath: ["basin", "district-fire"].includes(domain)
+        ? "tests/e2e/basin-screenshot.css"
+        : undefined,
     });
     await page.getByRole("button", { name: /Presentation settings/ }).click();
     await page
@@ -77,8 +78,8 @@ for (const [domain, title] of [
       ).toBeDisabled();
     }
     if (domain === "district-fire") {
-      await expect(page.locator(".ops-regional")).toContainText("80 / 80");
-      await expect(page.locator(".ops-regional")).toContainText("2 / 2");
+      await expect(page.locator(".ops-regional")).toContainText("180 / 180");
+      await expect(page.locator(".ops-regional")).toContainText("4 / 4");
     }
     await expect(page.locator(".ops-log li")).toHaveCount(6);
     await expect(page.locator(".ops-review-metrics")).not.toContainText("—");
@@ -139,7 +140,7 @@ for (const [domain, title] of [
       await expect(cutaway).toHaveAttribute("aria-pressed", "false");
       await cutaway.click();
       await expect(cutaway).toHaveAttribute("aria-pressed", "true");
-      await expect(page.locator(".ops-regional")).toContainText("0 / 80");
+      await expect(page.locator(".ops-regional")).toContainText("0 / 180");
     }
     await page.getByRole("button", { name: "Top", exact: true }).click();
     await page.getByRole("button", { name: "Overview", exact: true }).click();
@@ -232,4 +233,44 @@ test("basin storage diversion retains water while the city recovers", async ({
     page.getByRole("combobox", { name: "Release plan" }),
   ).toHaveValue("staged");
   await expect(page.locator(".ops-regional")).not.toContainText("1.30 m");
+});
+
+test("district joint rescue shows water, aerial deployment and complete accountability", async ({
+  page,
+}, info) => {
+  await login(page, "district-fire");
+  await page.screenshot({
+    path: info.outputPath("district-overview.png"),
+    fullPage: true,
+  });
+  for (let i = 0; i < 4; i++)
+    await page.getByRole("button", { name: /Next stage/ }).click();
+  await page.getByRole("button", { name: /▶ Play/ }).click();
+  const metrics = page.locator(".ops-regional");
+  await expect(metrics).toContainText("2 / 2");
+  await page.getByRole("button", { name: /Pause/ }).click();
+  await expect(metrics).toContainText("Deployed");
+  await page.getByRole("button", { name: "Fireground", exact: true }).click();
+  await page.waitForTimeout(1700);
+  await page.screenshot({
+    path: info.outputPath("district-rescue.png"),
+    fullPage: true,
+  });
+  const paused = await metrics.innerText();
+  await page.waitForTimeout(400);
+  await expect(metrics).toHaveText(paused, { useInnerText: true });
+  await page
+    .getByRole("button", { name: "Assembly plaza", exact: true })
+    .click();
+  await page.getByRole("button", { name: /▶ Play/ }).click();
+  await expect(page.locator(".ops-review")).toBeVisible({ timeout: 30000 });
+  await expect(metrics).toContainText("180 / 180");
+  await expect(metrics).toContainText("12 / 12");
+  await expect(metrics).toContainText("4 / 4");
+  await expect(metrics).toContainText("0 / 2");
+  await page.getByRole("button", { name: /Reset/ }).click();
+  await expect(metrics).toContainText("0 / 180");
+  await expect(metrics).toContainText("0 / 12");
+  await expect(metrics).toContainText("0 / 4");
+  await expect(metrics).toContainText("Standby");
 });

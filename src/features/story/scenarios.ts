@@ -242,10 +242,10 @@ export const scenarios: Record<Domain, Scenario> = {
   "district-fire": {
     title: words("片区消防 · 协同救援", "District · Fire coordination"),
     subtitle: words(
-      "两站调派 / 车辆到场 / 建筑剖切 / 疏散复核",
-      "Two-station dispatch / Vehicle arrival / Building cutaway / Evacuation",
+      "城市综合体 / 双站增援 / 举高救援 / 疏散清点",
+      "Urban complex / Joint response / Aerial rescue / Accountability",
     ),
-    asset: "DISTRICT / TOWER-08",
+    asset: "CENTRAL DISTRICT / COMPLEX-12",
     deviceId: "device-7",
     zoneId: "zone-3",
     accent: "#ffb075",
@@ -256,32 +256,32 @@ export const scenarios: Record<Domain, Scenario> = {
     peak: 112,
     threshold: 60,
     safe: 30,
-    action: words("调派两站并联动处置", "Dispatch both stations"),
+    action: words("启动片区联合救援", "Dispatch joint response"),
     owner: words("片区消防指挥中心", "District fire command"),
     outcome: words(
-      "两支力量完成到场处置，80人到达集合点，火情解除并完成楼层复核。",
-      "Both crews responded, 80 occupants reached assembly and floor verification confirmed recovery.",
+      "四辆救援车辆到场，180人完成清点，12层搜查完毕；停止出水并留守复核。",
+      "Four response vehicles arrived, 180 people were accounted for and all 12 floors searched. Water streams stop while crews maintain scene watch.",
     ),
     narration: {
       monitor: words(
-        "城市片区正常运行，两座消防站待命，监测重点建筑。",
-        "The district is operating normally; two stations stand by and the priority building is monitored.",
+        "巡查城市综合体与周边住宅、商业街，双消防站和医院待命。",
+        "Monitor the complex, residential blocks and commercial streets; two stations and the hospital stand by.",
       ),
       alert: words(
-        "T-08建筑三层出现烟温异常，从街区全景定位至楼层。",
-        "Smoke and heat detected on level 3 of T-08; locate the floor from the district overview.",
+        "C-12综合体六层出现烟温异常，定位火场、建立警戒区并启动无人机侦察。",
+        "Smoke and heat on level 6 of C-12; locate the incident, establish the perimeter and start aerial observation.",
       ),
       confirmed: words(
-        "核实火情与疏散人数，标明两站出动路线、供水点和集合点。",
-        "Confirm incident and occupancy; identify both response routes, water points and assembly.",
+        "核实180人疏散任务，确认主攻、举高、供水保障及医疗接应路线。",
+        "Confirm the 180-person evacuation and routes for the engine, aerial ladder, water support and medical unit.",
       ),
       handling: words(
-        "两站车辆沿道路到场，建筑剖切展示喷淋与火势变化，人员转移至集合点。",
-        "Vehicles arrive along streets; cutaway reveals suppression and fire reduction while occupants evacuate.",
+        "四车沿街道到场，展开举高车与双路供水，控制火势并组织疏散和逐层搜查。",
+        "Four vehicles follow the streets; deploy the aerial ladder and dual streams, suppress the fire, evacuate and search each floor.",
       ),
       verify: words(
-        "核验三层残余烟温、两站到场记录及80人集合结果。",
-        "Verify residual heat on level 3, both crew arrivals and the 80-person assembly count.",
+        "复核六层烟温、12层搜查结果及180人清点；停止出水，车辆留守。",
+        "Verify level 6 heat, all 12 searched floors and 180 accounted occupants. Stop water streams and maintain scene watch.",
       ),
       closed: words(
         "片区消防事件关闭，生成到场、疏散与恢复的演练复盘。",

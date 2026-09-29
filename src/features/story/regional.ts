@@ -1,4 +1,5 @@
 import type { Phase } from "./scenarios";
+import { arrivalTimes } from "./worlds/districtLayout";
 export type ReleasePlan = "staged" | "early" | "storage";
 export const releasePlans = {
   early: { zh: "提前预泄", en: "Advance release", peak: 1.65 },
@@ -67,23 +68,64 @@ export function basinImpact(phase: Phase, progress: number, plan: ReleasePlan) {
 }
 export function fireDeployment(phase: Phase, progress: number) {
   const p = Math.max(0, Math.min(1, progress));
+  const active = phase === "handling";
+  const recovered = phase === "verify" || phase === "closed";
+  const engaged = active || recovered;
+  const travel = arrivalTimes.map((at) =>
+    recovered ? 1 : active ? Math.min(1, p / at) : 0,
+  );
+  const evacuation = recovered
+    ? 1
+    : active
+      ? Math.max(0, Math.min(1, (p - 0.16) / 0.78))
+      : 0;
+  const suppression = active
+    ? Math.max(0, Math.min(1, (p - 0.38) / 0.56))
+    : recovered
+      ? 1
+      : 0;
   return {
-    arrived:
-      phase === "handling"
-        ? p > 0.42
-          ? 2
-          : p > 0.2
-            ? 1
-            : 0
-        : phase === "verify" || phase === "closed"
-          ? 2
+    active,
+    engaged,
+    travel,
+    arrived: travel.filter((t) => t >= 1).length,
+    evacuated: Math.floor(evacuation * 180),
+    searched: recovered
+      ? 12
+      : active
+        ? Math.floor(Math.max(0, (p - 0.3) / 0.7) * 12)
+        : 0,
+    waterLines: active ? (p >= 0.44 ? 2 : p >= 0.24 ? 1 : 0) : 0,
+    ladder: recovered
+      ? 1
+      : active
+        ? Math.max(0, Math.min(1, (p - 0.32) / 0.12))
+        : 0,
+    cordon: phase !== "monitor" && phase !== "closed",
+    firePower:
+      phase === "alert" || phase === "confirmed"
+        ? 1
+        : active
+          ? 1 - suppression
           : 0,
-    evacuated:
-      phase === "handling"
-        ? Math.floor(p * 80)
-        : phase === "verify" || phase === "closed"
-          ? 80
-          : 0,
-    active: phase === "handling",
+    smokePower:
+      phase === "alert" || phase === "confirmed"
+        ? 1
+        : active
+          ? 1 - suppression * 0.85
+          : phase === "verify"
+            ? (1 - p) * 0.15
+            : 0,
+    task: !engaged
+      ? "standby"
+      : recovered
+        ? "complete"
+        : p < 0.24
+          ? "dispatch"
+          : p < 0.4
+            ? "supply"
+            : p < 0.78
+              ? "rescue"
+              : "overhaul",
   };
 }
