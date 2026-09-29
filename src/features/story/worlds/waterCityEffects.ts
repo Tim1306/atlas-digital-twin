@@ -11,11 +11,75 @@ export function cityWaterMaterial(color: T.ColorRepresentation) {
       tint: { value: new T.Color(color) },
       flow: { value: 0 },
     },
-    vertexShader: `uniform float time;uniform float level;varying float bed;varying vec3 world;void main(){bed=position.y;vec3 p=position;p.y=level+sin(p.x*.6+time)*.035+cos(p.z*.7-time)*.025;world=(modelMatrix*vec4(p,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);}`,
-    fragmentShader: `uniform float time;uniform float level;uniform float flow;uniform vec3 tint;varying float bed;varying vec3 world;void main(){if(bed>level-.03)discard;vec3 n=normalize(vec3(sin(world.x*.21+world.z*.17+time)*.09,1.,cos(world.z*.27+world.x*.19-time)*.1));vec3 eye=normalize(cameraPosition-world);float f=pow(1.-max(dot(n,eye),0.),3.);float glint=pow(max(dot(reflect(-normalize(vec3(-.5,1.,.6)),n),eye),0.),80.);float streak=pow(max(sin(world.x*1.8+world.z*.5-time*(1.+flow*4.)),0.),22.);vec3 c=mix(tint,vec3(.2,.44,.5),f)+glint*.18+streak*.025;gl_FragColor=vec4(c,.95);
-#include <tonemapping_fragment>
-#include <colorspace_fragment>
+    vertexShader: `
+uniform float time;
+uniform float level;
+varying float bed;
+varying vec3 world;
+void main() {
+  bed = position.y;
+  vec3 p = position;
+  float shore = smoothstep(0., .65, level - bed);
+  p.y = level + shore * (sin(p.x * .19 + p.z * .13 + time * .8) * .035
+    + sin(p.x * -.11 + p.z * .24 - time * .65) * .025);
+  world = (modelMatrix * vec4(p, 1.)).xyz;
+  gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.);
 }`,
+    fragmentShader: `
+uniform float time;
+uniform float level;
+uniform float flow;
+uniform vec3 tint;
+varying float bed;
+varying vec3 world;
+float hash(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3. - 2. * f);
+  return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x),
+    mix(hash(i + vec2(0., 1.)), hash(i + vec2(1., 1.)), f.x), f.y);
+}
+float surface(vec2 p) {
+  vec2 drift = vec2(time * .12, -time * (.18 + flow * .12));
+  float broad = noise(p * .23 + drift);
+  float detail = noise(p * .71 - drift * 1.4 + broad * 1.8);
+  return broad * .65 + detail * .25 + noise(p * 1.43 + drift * .7) * .1;
+}
+void main() {
+  float depth = level - bed;
+  if (depth < .03) discard;
+  vec2 p = world.xz;
+  float h = surface(p);
+  float dx = surface(p + vec2(.18, 0.)) - h;
+  float dz = surface(p + vec2(0., .18)) - h;
+  float distanceFade = 1. / (1. + length(cameraPosition - world) * .004);
+  vec3 n = normalize(vec3(-dx * 2.6 * distanceFade, 1., -dz * 2.6 * distanceFade));
+  vec3 eye = normalize(cameraPosition - world);
+  float fresnel = .035 + .965 * pow(1. - max(dot(n, eye), 0.), 5.);
+  vec3 reflection = reflect(-eye, n);
+  float skyHeight = smoothstep(-.15, .8, reflection.y);
+  vec3 sky = mix(vec3(.19, .29, .34), vec3(.055, .12, .2), skyHeight);
+  float cloud = smoothstep(.38, .8, noise(reflection.xz * 4. + vec2(time * .008)));
+  sky += cloud * .055;
+  vec3 shallow = tint * 1.35 + vec3(.012, .035, .025);
+  vec3 deep = tint * .45 + vec3(.004, .018, .028);
+  vec3 color = mix(shallow, deep, 1. - exp(-depth * .48));
+  color *= .94 + h * .12;
+  color = mix(color, sky, .18 + fresnel * .65);
+  vec3 light = normalize(vec3(-.5, 1., .6));
+  vec3 halfway = normalize(light + eye);
+  float specular = pow(max(dot(n, halfway), 0.), 110.);
+  color += vec3(.7, .85, .92) * specular * .24;
+  float edge = (1. - smoothstep(.03, .38, depth)) * smoothstep(.48, .72, h);
+  color = mix(color, vec3(.37, .53, .53), edge * .24);
+  float alpha = mix(.58, .97, 1. - exp(-depth * .85));
+  gl_FragColor = vec4(color, clamp(alpha + fresnel * .15, 0., .98));
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`,
+
   });
 }
 export function dischargeJet(parent: T.Group, x: number, z: number) {
