@@ -16,7 +16,7 @@ float waveHeight(vec2 p, float t) {
   float cycle = t / 6.;
   float epoch = floor(cycle), blend = smoothstep(0., 1., fract(cycle));
   float region = mix(regionField(p, epoch), regionField(p, epoch + 1.), blend);
-  float gain = mix(1., 10., smoothstep(.3, .65, region));
+  float gain = mix(1., 6., smoothstep(.3, .65, region));
   return gain * (sin(dot(p, vec2(.19, .13)) + t * 1.6 + .7 * sin(p.y * .07 + t * .31)) * .12
     + sin(dot(p, vec2(-.11, .24)) - t * 1.3 + .6 * sin(p.x * .09 - t * .27)) * .08);
 }
