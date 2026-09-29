@@ -3,7 +3,12 @@ import { metal, glow, block, mesh, pipe, ring } from "./primitives";
 import type { StoryWorld } from "./primitives";
 import { waterDispatch } from "../waterDispatch";
 import { waterCityTerrain, cityWaterGeometry } from "./waterCityLayout";
-import { cityWaterMaterial, cityRain, dischargeJet } from "./waterCityEffects";
+import {
+  cityWaterMaterial,
+  cityRain,
+  dischargeJet,
+  waterDisturbance,
+} from "./waterCityEffects";
 
 export function floodWorld(): StoryWorld {
   const group = new T.Group();
@@ -258,6 +263,8 @@ export function floodWorld(): StoryWorld {
     outer = cityWaterMaterial(0x12687a),
     stored = cityWaterMaterial(0x297e76),
     ponded = cityWaterMaterial(0x2b8995);
+  inner.name = "water-city-inner";
+  outer.name = "water-city-outer";
   for (const bounds of [
     [-119, 48, -20, -4],
     [-119, -55, -79, -20],
@@ -273,6 +280,8 @@ export function floodWorld(): StoryWorld {
   const parkWater = mesh(group, cityWaterGeometry(-102, -42, 24, 74), stored);
   const streetWater = mesh(group, cityWaterGeometry(9.5, 24.5, 32, 77), ponded);
   const rain = cityRain(group);
+  const gateRipples = waterDisturbance(group, 54, -12, 5);
+  const parkRipples = waterDisturbance(group, -72, 29, 5);
   const runoff = new T.Group();
   group.add(runoff);
   for (const x of [-26, 20])
@@ -421,6 +430,8 @@ export function floodWorld(): StoryWorld {
       streetWater.visible = d.depth > 0.01;
       gates.forEach((g) => (g.position.y = 11 - 7.5 * d.gateClosure));
       diversionGate.position.y = d.diversion ? 6 : 2.6;
+      gateRipples(s.time, s.started && d.gateClosure < 0.95, d.outerLevel);
+      parkRipples(s.time, d.diversion, 2.3 + d.storage);
       rotors.forEach((r, i) => {
         if (i < d.pumps) r.rotation.x += s.delta * 7;
         jets[i](s.time, i < d.pumps, d.outerLevel);

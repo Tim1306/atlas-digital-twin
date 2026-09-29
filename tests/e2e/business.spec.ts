@@ -337,3 +337,34 @@ test("water-city coordinated storage drains the passage and retains park water",
   await expect(metrics).toContainText("0 / 60");
   await expect(plan).toBeEnabled();
 });
+
+test("water reflections and outlet ripples render across quality levels", async ({ page }, info) => {
+  await login(page, "flood");
+  await page.getByRole("button", { name: /Presentation settings/ }).click();
+  await page.getByRole("checkbox", { name: "Automatic quality", exact: true }).uncheck();
+  const quality = page.getByRole("combobox", { name: "Quality", exact: true });
+  await quality.selectOption("high");
+  await page.getByRole("button", { name: /03 \/ DRAINAGE STATION/ }).click();
+  await page.waitForTimeout(1800);
+  await page.screenshot({ path: info.outputPath("water-reflections.png"), fullPage: true });
+  for (let i = 0; i < 4; i++) await page.getByRole("button", { name: /Next stage/ }).click();
+  await page.getByRole("button", { name: /▶ Play/ }).click();
+  await expect(page.locator(".ops-regional")).toContainText("3 / 3");
+  await page.getByRole("button", { name: /Pause/ }).click();
+  await page.getByRole("button", { name: /03 \/ DRAINAGE STATION/ }).click();
+  await page.waitForTimeout(1800);
+  await page.screenshot({ path: info.outputPath("water-outlet-ripples.png"), fullPage: true });
+  await quality.selectOption("low");
+  await page.waitForTimeout(400);
+  await expect(page.locator(".ops-canvas")).toHaveAttribute("data-rendered", "true");
+  await quality.selectOption("medium");
+  await page.waitForTimeout(400);
+  await quality.selectOption("high");
+  await page.waitForTimeout(400);
+  await expect(quality).toHaveValue("high");
+  await page.getByRole("link", { name: "Fire", exact: true }).click();
+  await expect(page.locator("canvas")).toHaveCount(1);
+  await page.getByRole("link", { name: "Flood", exact: true }).click();
+  await expect(page.locator(".ops-canvas")).toHaveAttribute("data-rendered", "true");
+  await expect(page.locator("canvas")).toHaveCount(1);
+});

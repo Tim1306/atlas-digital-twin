@@ -2,6 +2,7 @@
 import { onMounted, onBeforeUnmount, ref } from "vue";
 import * as T from "three";
 import type { ReleasePlan } from "./regional";
+import { waterCityReflection } from "./worlds/waterCityReflection";
 import { basinViews } from "./worlds/basinTerrain";
 import { waterCityViews } from "./worlds/waterCityLayout";
 import type { WaterPlan } from "./waterDispatch";
@@ -147,6 +148,10 @@ onMounted(() => {
       "district-fire": districtFireWorld,
     }[props.domain]();
     scene.add(world.group);
+    const waterReflections = waterCity
+      ? waterCityReflection(scene, world.group)
+      : null;
+    if (waterReflections) cleanups.push(() => waterReflections.dispose());
     const stars = new Float32Array(300 * 3);
     for (let i = 0; i < 300; i++) {
       stars[i * 3] = Math.sin(i * 12.31) * 55;
@@ -307,6 +312,7 @@ onMounted(() => {
         controls.target.lerpVectors(startTarget, endTarget, k);
       }
       controls.update();
+      waterReflections?.render(renderer, camera, quality);
       if (q.bloom) composer.render();
       else renderer.render(scene, camera);
       if (elapsed - lastLabel > 0.08) {

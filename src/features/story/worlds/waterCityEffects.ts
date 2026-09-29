@@ -16,7 +16,7 @@ float waveHeight(vec2 p, float t) {
   float cycle = t / 6.;
   float epoch = floor(cycle), blend = smoothstep(0., 1., fract(cycle));
   float region = mix(regionField(p, epoch), regionField(p, epoch + 1.), blend);
-  float gain = mix(1., 6., smoothstep(.3, .65, region));
+  float gain = mix(.35, .75, smoothstep(.3, .65, region));
   return gain * (sin(dot(p, vec2(.19, .13)) + t * 1.6 + .7 * sin(p.y * .07 + t * .31)) * .12
     + sin(dot(p, vec2(-.11, .24)) - t * 1.3 + .6 * sin(p.x * .09 - t * .27)) * .08);
 }
@@ -27,6 +27,7 @@ float wetWave(vec2 p, float t, float depth) {
 `;
 export function cityWaterMaterial(color: T.ColorRepresentation) {
   return new T.ShaderMaterial({
+    name: "water-city",
     transparent: true,
     depthWrite: true,
     side: T.DoubleSide,
@@ -35,6 +36,9 @@ export function cityWaterMaterial(color: T.ColorRepresentation) {
       level: { value: 1.2 },
       tint: { value: new T.Color(color) },
       flow: { value: 0 },
+      reflectionMap: { value: null },
+      reflectionMatrix: { value: new T.Matrix4() },
+      reflectionStrength: { value: 0 },
     },
     vertexShader: `
 uniform float time;
@@ -54,6 +58,9 @@ uniform float time;
 uniform float level;
 uniform float flow;
 uniform vec3 tint;
+uniform sampler2D reflectionMap;
+uniform mat4 reflectionMatrix;
+uniform float reflectionStrength;
 varying float bed;
 varying vec3 world;
 ${cityWaveShader}
@@ -97,6 +104,14 @@ void main() {
   vec3 color = mix(shallow, deep, 1. - exp(-depth * .48));
   color *= .94 + h * .12;
   color = mix(color, sky, .18 + fresnel * .65);
+  if (reflectionStrength > .5) {
+    vec4 projected = reflectionMatrix * vec4(world.x, level, world.z, 1.);
+    vec2 uv = projected.xy / projected.w + n.xz * .012;
+    if (projected.w > 0. && all(greaterThan(uv, vec2(.005))) && all(lessThan(uv, vec2(.995)))) {
+      vec3 reflected = texture2D(reflectionMap, uv).rgb;
+      color = mix(color, reflected, .38 + fresnel * .42);
+    }
+  }
   vec3 light = normalize(vec3(-.5, 1., .6));
   vec3 halfway = normalize(light + eye);
   float specular = pow(max(dot(n, halfway), 0.), 110.);
@@ -108,8 +123,53 @@ void main() {
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`,
-
   });
+}
+export function waterDisturbance(
+  parent: T.Group,
+  x: number,
+  z: number,
+  radius: number,
+) {
+  const material = new T.ShaderMaterial({
+    name: "water-city-disturbance",
+    transparent: true,
+    depthWrite: false,
+    uniforms: { time: { value: 0 } },
+    vertexShader: `varying vec2 vUv; void main() {
+      vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+    }`,
+    fragmentShader: `uniform float time; varying vec2 vUv;
+    void main() {
+      vec2 p = (vUv - .5) * 2.;
+      float r = length(p);
+      if (r > 1.) discard;
+      float angle = atan(p.y, p.x);
+      float ripple = pow(max(0., sin(r * 38. - time * 4. + sin(angle * 5.) * .35)), 12.);
+      float broken = .45 + .55 * sin(angle * 13. + r * 23. + time * 1.7);
+      float foam = (1. - smoothstep(.08, .4, r)) * (.45 + .25 * sin(p.x * 57. + sin(p.y * 46.) + time * 6.));
+      float alpha = (ripple * max(.15, broken) * .3 + foam) * (1. - smoothstep(.55, 1., r));
+      gl_FragColor = vec4(.65, .86, .88, alpha);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
+  });
+  const patch = mesh(
+    parent,
+    new T.PlaneGeometry(radius * 2, radius * 2),
+    material,
+    x,
+    0,
+    z,
+  );
+  patch.rotation.x = -Math.PI / 2;
+  patch.castShadow = patch.receiveShadow = false;
+  patch.renderOrder = 2;
+  return (time: number, active: boolean, level: number) => {
+    patch.visible = active;
+    patch.position.y = level + 0.14;
+    material.uniforms.time.value = time;
+  };
 }
 export function dischargeJet(parent: T.Group, x: number, z: number) {
   const curve = new T.QuadraticBezierCurve3(
@@ -136,7 +196,9 @@ export function dischargeJet(parent: T.Group, x: number, z: number) {
   parent.add(foam);
   foam.frustumCulled = false;
   const dummy = new T.Object3D();
+  const disturbance = waterDisturbance(parent, x + 12, z, 7);
   return (time: number, on: boolean, outerLevel: number) => {
+    disturbance(time, on, outerLevel);
     stream.visible = foam.visible = on;
     if (!on) return;
     stream.scale.y = (6.1 - outerLevel) / 3.6;
