@@ -3,6 +3,8 @@ import { onMounted, onBeforeUnmount, ref } from "vue";
 import * as T from "three";
 import type { ReleasePlan } from "./regional";
 import { basinViews } from "./worlds/basinTerrain";
+import { waterCityViews } from "./worlds/waterCityLayout";
+import type { WaterPlan } from "./waterDispatch";
 import { districtViews } from "./worlds/districtLayout";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
@@ -32,6 +34,7 @@ const props = defineProps<{
   view: string;
   viewRevision: number;
   strategy?: ReleasePlan;
+  waterPlan?: WaterPlan;
   cutaway?: boolean;
 }>();
 const emit = defineEmits<{
@@ -73,7 +76,8 @@ onMounted(() => {
     host.prepend(renderer.domElement);
     const basin = props.domain === "basin";
     const district = props.domain === "district-fire";
-    const large = basin || district;
+    const waterCity = props.domain === "flood";
+    const large = basin || district || waterCity;
     const scene = new T.Scene();
     scene.background = new T.Color(
       basin ? 0x122932 : district ? 0x101e2b : 0x081426,
@@ -92,24 +96,26 @@ onMounted(() => {
     camera.position.set(29, 25, 32);
     if (basin) camera.position.copy(basinViews.overview.position);
     if (district) camera.position.copy(districtViews.overview.position);
+    if (waterCity) camera.position.copy(waterCityViews.overview.position);
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.target.set(0, 2, 0);
     if (basin) controls.target.copy(basinViews.overview.target);
     if (district) controls.target.copy(districtViews.overview.target);
+    if (waterCity) controls.target.copy(waterCityViews.overview.target);
     controls.minDistance = 12;
     controls.maxDistance = large ? 620 : 110;
     controls.maxPolarAngle = Math.PI * 0.47;
     cleanups.push(() => controls.dispose());
     const hemi = new T.HemisphereLight(
-      basin ? 0xc4dde1 : 0xb7d8ff,
-      basin ? 0x31463b : 0x121e3c,
+      basin || waterCity ? 0xc4dde1 : 0xb7d8ff,
+      basin || waterCity ? 0x31463b : 0x121e3c,
       2.1,
     );
     scene.add(hemi);
     const key = new T.DirectionalLight(
-      basin ? 0xffefd3 : 0xb0d4ff,
-      basin ? 2.6 : 3.5,
+      basin || waterCity ? 0xffefd3 : 0xb0d4ff,
+      basin || waterCity ? 2.6 : 3.5,
     );
     key.position.set(large ? -100 : 8, large ? 170 : 22, large ? 100 : 12);
     key.castShadow = true;
@@ -121,14 +127,14 @@ onMounted(() => {
     scene.add(key);
     cleanups.push(() => key.dispose());
     const rim = new T.DirectionalLight(
-      basin
+      basin || waterCity
         ? 0x8ebfc9
         : district
           ? 0xa2bec9
           : props.domain === "fire"
             ? 0xff8b53
             : 0x9179ff,
-      basin ? 0.7 : district ? 1 : 2.5,
+      basin || waterCity ? 0.7 : district ? 1 : 2.5,
     );
     rim.position.set(-12, 10, -10);
     scene.add(rim);
@@ -263,6 +269,7 @@ onMounted(() => {
         delta,
         budget: q.particles,
         strategy: props.strategy,
+        waterPlan: props.waterPlan,
         cutaway: props.cutaway,
       });
       if (viewRevision !== props.viewRevision) {
@@ -274,6 +281,10 @@ onMounted(() => {
         endTarget.copy(anchor?.position ?? world.focus);
         if (basin) {
           const pose = basinViews[props.view] ?? basinViews.overview;
+          endTarget.copy(pose.target);
+          endPosition.copy(pose.position);
+        } else if (waterCity) {
+          const pose = waterCityViews[props.view] ?? waterCityViews.overview;
           endTarget.copy(pose.target);
           endPosition.copy(pose.position);
         } else if (district) {

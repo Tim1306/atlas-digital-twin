@@ -848,3 +848,69 @@
     flex-wrap: wrap;
   }
 }
+
+/* 水域调度以连续水网为主体，指挥面板沿侧边悬浮。 */
+.ops-water-city {
+  padding: 22px 20px 30px;
+}
+.ops-water-city .ops-workspace {
+  display: block;
+  position: relative;
+}
+.ops-water-city .ops-stage {
+  height: max(720px, 80vh);
+}
+.ops-water-city .ops-command {
+  position: absolute;
+  right: 16px;
+  top: 76px;
+  bottom: 98px;
+  width: 240px;
+  box-sizing: border-box;
+  max-height: none;
+  padding: 18px;
+  background: #102934ed;
+  border: 1px solid #74c8cc50;
+  border-radius: 10px;
+  backdrop-filter: blur(12px);
+}
+.ops-water-city .ops-command .ops-asset,
+.ops-water-city .ops-command h2,
+.ops-water-city .ops-facts {
+  display: none;
+}
+.ops-water-city .ops-regional {
+  margin-top: 12px;
+}
+.ops-water-city .ops-telemetry {
+  width: 150px;
+  bottom: 108px;
+  background: #102c38df;
+}
+.ops-water-city .ops-telemetry strong {
+  font-size: 34px;
+}
+.ops-water-city .ops-anchor {
+  background: #102934e8;
+  border-color: #82d2dd80;
+}
+.ops-water-city .ops-narration {
+  right: 18px;
+}
+@media (max-width: 1050px) {
+  .ops-water-city .ops-command {
+    position: static;
+    width: auto;
+    max-height: none;
+  }
+  .ops-water-city .ops-stage {
+    height: 690px;
+  }
+  .ops-water-city .ops-scene-heading {
+    top: 66px;
+  }
+  .ops-water-city .ops-views {
+    left: 12px;
+    flex-wrap: wrap;
+  }
+}

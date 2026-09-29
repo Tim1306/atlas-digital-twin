@@ -1,4 +1,5 @@
 import * as T from "three";
+import type { WaterPlan } from "../waterDispatch";
 import type { ReleasePlan } from "../regional";
 import type { Phase } from "../scenarios";
 export interface WorldState {
@@ -11,6 +12,7 @@ export interface WorldState {
   delta: number;
   budget: number;
   strategy?: ReleasePlan;
+  waterPlan?: WaterPlan;
   cutaway?: boolean;
 }
 export interface SiteAnchor {

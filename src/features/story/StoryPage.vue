@@ -7,6 +7,8 @@ import { useAuthStore } from "../../stores/auth";
 import { repositories, dataSource } from "../../api/repositories";
 import { basinImpact, fireDeployment, releasePlans } from "./regional";
 import type { ReleasePlan } from "./regional";
+import { waterDispatch, waterPlans } from "./waterDispatch";
+import type { WaterPlan } from "./waterDispatch";
 import { ScenarioRun } from "./ScenarioRun";
 import { scenarios, phases, phaseNames } from "./scenarios";
 import type { Domain } from "./scenarios";
@@ -28,6 +30,10 @@ const releasePlan = ref<ReleasePlan>("staged"),
   cutaway = ref(false);
 const basin = computed(() =>
   basinImpact(run.phase, run.fraction, releasePlan.value),
+);
+const waterPlan = ref<WaterPlan>("balanced");
+const water = computed(() =>
+  waterDispatch(run.phase, run.fraction, waterPlan.value),
 );
 const deployment = computed(() => fireDeployment(run.phase, run.fraction));
 const districtTask = computed(() => {
@@ -94,7 +100,7 @@ const secondary = computed(() =>
     : floodFamily
       ? {
           label: C("排水泵组", "Drainage pumps"),
-          value: run.phase === "handling" ? "3 / 3" : "0 / 3",
+          value: `${water.value.pumps} / 3`,
           unit: C("运行", "running"),
         }
       : domain === "district-fire"
@@ -201,6 +207,7 @@ async function reset() {
   run.reset();
   releasePlan.value = "staged";
   cutaway.value = false;
+  waterPlan.value = "balanced";
   processed = 0;
   runId = crypto.randomUUID();
   repositories.telemetry.reset();
@@ -244,6 +251,7 @@ function duration(a: number, b: number) {
     :class="{
       'ops-basin': domain === 'basin',
       'ops-district': domain === 'district-fire',
+      'ops-water-city': domain === 'flood',
     }"
     :style="{ '--ops-accent': config.accent }"
   >
@@ -297,6 +305,7 @@ function duration(a: number, b: number) {
           :view="view"
           :view-revision="viewRevision"
           :strategy="releasePlan"
+          :water-plan="waterPlan"
           :cutaway="cutaway"
           @fps="fps = $event"
           @quality="quality = $event"
@@ -311,6 +320,20 @@ function duration(a: number, b: number) {
           <small>{{ C("交互式三维演练", "INTERACTIVE 3D EXERCISE") }}</small>
         </div>
         <div class="ops-views">
+          <template v-if="domain === 'flood'">
+            <button
+              :class="{ active: view === 'underpass' }"
+              @click="focus('underpass')"
+            >
+              {{ C("低洼通道", "Low-lying passage") }}
+            </button>
+            <button
+              :class="{ active: view === 'retention' }"
+              @click="focus('retention')"
+            >
+              {{ C("调蓄公园", "Storage park") }}
+            </button>
+          </template>
           <template v-if="domain === 'district-fire'">
             <button
               :class="{ active: view === 'response' }"
@@ -455,6 +478,60 @@ function duration(a: number, b: number) {
             <dd>≤ {{ config.threshold }} {{ config.unit }}</dd>
           </div>
         </dl>
+        <div v-if="domain === 'flood'" class="ops-regional">
+          <label
+            >{{ C("调度方案", "Dispatch plan")
+            }}<select
+              v-model="waterPlan"
+              :disabled="run.index >= 3 || !authorized || dataSource !== 'mock'"
+              :aria-label="C('调度方案', 'Dispatch plan')"
+            >
+              <option v-for="(plan, key) in waterPlans" :key="key" :value="key">
+                {{ L(plan) }}
+              </option>
+            </select></label
+          >
+          <p>
+            {{
+              C(
+                "关闸防倒灌 → 强排与调蓄 → 通道复核",
+                "Isolate backflow → Pump and store → Verify passage",
+              )
+            }}
+          </p>
+          <dl>
+            <dt>{{ C("外江水位", "Outer river level") }}</dt>
+            <dd>{{ water.outerLevel.toFixed(2) }} m</dd>
+            <dt>{{ C("防倒灌闸", "Backflow gate") }}</dt>
+            <dd>
+              {{
+                water.gateClosure >= 1
+                  ? C("已关闭", "Closed")
+                  : water.gateClosure > 0
+                    ? C("关闭中", "Closing")
+                    : C("开启", "Open")
+              }}
+            </dd>
+            <dt>{{ C("强排泵组", "Drainage pumps") }}</dt>
+            <dd>{{ water.pumps }} / 3</dd>
+            <dt>{{ C("排水流量", "Discharge") }}</dt>
+            <dd>{{ water.discharge }} m³/s</dd>
+            <dt>{{ C("通道积水", "Passage flood depth") }}</dt>
+            <dd>{{ water.depth.toFixed(2) }} m</dd>
+            <dt>{{ C("公园蓄水", "Park storage depth") }}</dt>
+            <dd>{{ water.storage.toFixed(2) }} m</dd>
+            <dt>{{ C("完成转移", "People relocated") }}</dt>
+            <dd>{{ water.transferred }} / 60</dd>
+          </dl>
+          <p>
+            {{
+              C(
+                "固定演练情景；外江仍高，恢复后保持关闸。",
+                "Fixed exercise; keep the gate closed while the outer river remains high.",
+              )
+            }}
+          </p>
+        </div>
         <div v-if="domain === 'basin'" class="ops-regional">
           <label
             >{{ C("泄洪方案", "Release plan")
@@ -682,6 +759,12 @@ function duration(a: number, b: number) {
       </li>
     </ol>
     <section v-if="closed" class="ops-review">
+      <p v-if="domain === 'flood'">
+        {{ C("本轮方案：", "Selected plan: ") }}{{ L(waterPlans[waterPlan]) }} ·
+        {{ C("公园保留蓄水", "Retained park storage") }}
+        {{ water.storage.toFixed(2) }} m ·
+        {{ C("转移清点", "Accountability") }} 60 / 60
+      </p>
       <p v-if="domain === 'basin'">
         {{ C("本轮方案：", "Selected plan: ")
         }}{{ L(releasePlans[releasePlan]) }} ·

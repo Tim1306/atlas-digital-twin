@@ -49,12 +49,12 @@ for (const [domain, title] of [
     await expect(page.locator("canvas")).toHaveCount(1);
     await expect(page).toHaveScreenshot(`business-${domain}.png`, {
       mask: [
-        ...(["basin", "district-fire"].includes(domain)
+        ...(["flood", "basin", "district-fire"].includes(domain)
           ? []
           : [page.locator(".ops-canvas")]),
         page.locator(".ops-time"),
       ],
-      stylePath: ["basin", "district-fire"].includes(domain)
+      stylePath: ["flood", "basin", "district-fire"].includes(domain)
         ? "tests/e2e/basin-screenshot.css"
         : undefined,
     });
@@ -94,6 +94,10 @@ for (const [domain, title] of [
     await page
       .getByRole("checkbox", { name: "Manual response", exact: true })
       .check();
+    if (domain === "flood")
+      await page
+        .getByRole("combobox", { name: "Dispatch plan" })
+        .selectOption("pump");
     await expect(page.getByRole("button", { name: /Next stage/ })).toHaveCount(
       0,
     );
@@ -122,6 +126,13 @@ for (const [domain, title] of [
     await expect(page.locator(".ops-review")).toHaveCount(0);
     await page.getByRole("button", { name: /Verify and close/ }).click();
     await expect(page.locator(".ops-review")).toBeVisible();
+    if (domain === "flood") {
+      await expect(page.locator(".ops-review")).toContainText(
+        "Pump-led drainage",
+      );
+      await expect(page.locator(".ops-regional")).toContainText("60 / 60");
+      await expect(page.locator(".ops-regional")).toContainText("0.00 m");
+    }
     await page.getByRole("button", { name: /Reset/ }).click();
     await expect(page.locator(".ops-log li")).toHaveCount(0);
     await expect(page.locator(".ops-review")).toHaveCount(0);
@@ -273,4 +284,48 @@ test("district joint rescue shows water, aerial deployment and complete accounta
   await expect(metrics).toContainText("0 / 12");
   await expect(metrics).toContainText("0 / 4");
   await expect(metrics).toContainText("Standby");
+});
+
+test("water-city coordinated storage drains the passage and retains park water", async ({
+  page,
+}, info) => {
+  await login(page, "flood");
+  await page.screenshot({
+    path: info.outputPath("water-city-overview.png"),
+    fullPage: true,
+  });
+  const plan = page.getByRole("combobox", { name: "Dispatch plan" });
+  await expect(plan).toHaveValue("balanced");
+  for (let i = 0; i < 4; i++)
+    await page.getByRole("button", { name: /Next stage/ }).click();
+  await expect(plan).toBeDisabled();
+  await page.getByRole("button", { name: /▶ Play/ }).click();
+  const metrics = page.locator(".ops-regional");
+  await expect(metrics).toContainText("1.60 m");
+  await page.getByRole("button", { name: /Pause/ }).click();
+  await expect(metrics).toContainText("3 / 3");
+  await expect(metrics).toContainText("54 m³/s");
+  await page.getByRole("button", { name: "Storage park", exact: true }).click();
+  await page.waitForTimeout(1700);
+  await page.screenshot({
+    path: info.outputPath("water-city-storage.png"),
+    fullPage: true,
+  });
+  const paused = await metrics.innerText();
+  await page.waitForTimeout(400);
+  await expect(metrics).toHaveText(paused, { useInnerText: true });
+  await page
+    .getByRole("button", { name: "Low-lying passage", exact: true })
+    .click();
+  await page.getByRole("button", { name: /▶ Play/ }).click();
+  await expect(page.locator(".ops-review")).toBeVisible({ timeout: 30000 });
+  await expect(metrics).toContainText("60 / 60");
+  await expect(metrics).toContainText("0.00 m");
+  await expect(metrics).toContainText("1.60 m");
+  await expect(metrics).toContainText("Closed");
+  await expect(metrics).toContainText("0 / 3");
+  await page.getByRole("button", { name: /Reset/ }).click();
+  await expect(metrics).toContainText("Open");
+  await expect(metrics).toContainText("0 / 60");
+  await expect(plan).toBeEnabled();
 });
