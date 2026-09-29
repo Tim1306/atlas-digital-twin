@@ -20,8 +20,8 @@ void main() {
   bed = position.y;
   vec3 p = position;
   float shore = smoothstep(0., .65, level - bed);
-  p.y = level + shore * (sin(p.x * .19 + p.z * .13 + time * .8) * .035
-    + sin(p.x * -.11 + p.z * .24 - time * .65) * .025);
+  p.y = level + shore * (sin(p.x * .19 + p.z * .13 + time * 1.6) * .12
+    + sin(p.x * -.11 + p.z * .24 - time * 1.3) * .08);
   world = (modelMatrix * vec4(p, 1.)).xyz;
   gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.);
 }`,
@@ -55,7 +55,12 @@ void main() {
   float dx = surface(p + vec2(.18, 0.)) - h;
   float dz = surface(p + vec2(0., .18)) - h;
   float distanceFade = 1. / (1. + length(cameraPosition - world) * .004);
-  vec3 n = normalize(vec3(-dx * 2.6 * distanceFade, 1., -dz * 2.6 * distanceFade));
+  float shore = smoothstep(0., .65, depth);
+  float waveA = cos(p.x * .19 + p.y * .13 + time * 1.6) * .12;
+  float waveB = cos(p.x * -.11 + p.y * .24 - time * 1.3) * .08;
+  vec2 slope = vec2(waveA * .19 - waveB * .11, waveA * .13 + waveB * .24) * shore;
+  vec3 n = normalize(vec3(-slope.x - dx * 2.6 * distanceFade, 1.,
+    -slope.y - dz * 2.6 * distanceFade));
   vec3 eye = normalize(cameraPosition - world);
   float fresnel = .035 + .965 * pow(1. - max(dot(n, eye), 0.), 5.);
   vec3 reflection = reflect(-eye, n);

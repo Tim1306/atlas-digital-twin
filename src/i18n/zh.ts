@@ -42,7 +42,7 @@ export default {
     adminDesc: "全部功能与演示控制",
     operatorDesc: "监控、确认与处置告警",
     viewerDesc: "只读浏览与剧情观看",
-    note: "演示会话不需要密码，刷新页面后重新登录。",
+    note: "演示会话无需密码；刷新保留登录，新开窗口需重新登录。",
   },
   dashboard: {
     live: "实时监测",

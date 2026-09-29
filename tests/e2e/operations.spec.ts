@@ -68,6 +68,8 @@ test("login, session guard and bilingual dashboard presentation", async ({
     ],
   });
   await page.reload();
+  await expect(page).not.toHaveURL(/login/);
+  await page.getByRole("button", { name: /Sign out/ }).click();
   await expect(page).toHaveURL(/login/);
   await expect(
     page.getByRole("heading", { name: "Make campus operations visible." }),
@@ -185,6 +187,8 @@ test("global themes, compact navigation and persisted preferences", async ({
   await evidence(page, info, "fire-particles-night");
   await page.getByRole("button", { name: "Switch color theme" }).click();
   await page.reload();
+  await expect(page).not.toHaveURL(/login/);
+  await page.getByRole("button", { name: /Sign out/ }).click();
   await expect(page).toHaveURL(/login/);
   await expect(root).toHaveAttribute("data-theme", "day");
   await expect(page).toHaveScreenshot("login-day.png");
@@ -226,4 +230,18 @@ test("global themes, compact navigation and persisted preferences", async ({
     ],
   });
   await expect(page.locator('[role="alert"]')).toHaveCount(0);
+});
+
+
+test("session survives refresh but a fresh window requires login", async ({ page, context }) => {
+  await login(page, "viewer");
+  await page.reload();
+  await expect(page).toHaveURL(/dashboard/);
+  await expect(page.getByRole("button", { name: /viewer.*Sign out/ })).toBeVisible();
+  await page.close();
+  const reopened = await context.newPage();
+  await reopened.goto("/dashboard");
+  await expect(reopened).toHaveURL(/login/);
+  await expect(reopened.locator('input[value="viewer"]')).toBeVisible();
+  await reopened.close();
 });

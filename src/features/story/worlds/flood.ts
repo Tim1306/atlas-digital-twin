@@ -255,7 +255,7 @@ export function floodWorld(): StoryWorld {
   }
 
   const inner = cityWaterMaterial(0x12687a),
-    outer = cityWaterMaterial(0x184f65),
+    outer = cityWaterMaterial(0x12687a),
     stored = cityWaterMaterial(0x297e76),
     ponded = cityWaterMaterial(0x2b8995);
   for (const bounds of [
@@ -413,7 +413,7 @@ export function floodWorld(): StoryWorld {
       for (const material of [inner, outer, stored, ponded])
         material.uniforms.time.value = waveTime;
       inner.uniforms.level.value = s.value;
-      inner.uniforms.flow.value = d.active ? 1 : 0;
+      inner.uniforms.flow.value = outer.uniforms.flow.value = d.active ? 1 : 0;
       outer.uniforms.level.value = d.outerLevel;
       stored.uniforms.level.value = 2.3 + d.storage;
       parkWater.visible = d.storage > 0.03;

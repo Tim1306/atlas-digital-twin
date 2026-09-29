@@ -42,7 +42,7 @@ export default {
     adminDesc: "Full access and scenario controls",
     operatorDesc: "Monitor, acknowledge and resolve alarms",
     viewerDesc: "Read-only monitoring and scenario playback",
-    note: "No password required. Refreshing the page ends this demo session.",
+    note: "No password required. Refresh keeps this session; a new window requires sign-in.",
   },
   dashboard: {
     live: "Live monitoring",
