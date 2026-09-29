@@ -294,6 +294,14 @@ test("water-city coordinated storage drains the passage and retains park water",
     path: info.outputPath("water-city-overview.png"),
     fullPage: true,
   });
+  await page.getByRole("button", { name: /Presentation settings/ }).click();
+  const waves = page.getByRole("combobox", { name: "Wave speed", exact: true });
+  await expect(waves).toHaveValue("2");
+  await waves.selectOption("0");
+  await expect(waves).toHaveValue("0");
+  await waves.selectOption("4");
+  await expect(waves).toHaveValue("4");
+  await page.getByRole("button", { name: /Presentation settings/ }).click();
   const plan = page.getByRole("combobox", { name: "Dispatch plan" });
   await expect(plan).toHaveValue("balanced");
   for (let i = 0; i < 4; i++)

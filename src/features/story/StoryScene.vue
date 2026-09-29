@@ -35,6 +35,7 @@ const props = defineProps<{
   viewRevision: number;
   strategy?: ReleasePlan;
   waterPlan?: WaterPlan;
+  waveSpeed?: number;
   cutaway?: boolean;
 }>();
 const emit = defineEmits<{
@@ -270,6 +271,7 @@ onMounted(() => {
         budget: q.particles,
         strategy: props.strategy,
         waterPlan: props.waterPlan,
+        waveSpeed: props.waveSpeed,
         cutaway: props.cutaway,
       });
       if (viewRevision !== props.viewRevision) {

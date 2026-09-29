@@ -32,6 +32,7 @@ const basin = computed(() =>
   basinImpact(run.phase, run.fraction, releasePlan.value),
 );
 const waterPlan = ref<WaterPlan>("balanced");
+const waveSpeed = ref(2);
 const water = computed(() =>
   waterDispatch(run.phase, run.fraction, waterPlan.value),
 );
@@ -306,6 +307,7 @@ function duration(a: number, b: number) {
           :view-revision="viewRevision"
           :strategy="releasePlan"
           :water-plan="waterPlan"
+          :wave-speed="waveSpeed"
           :cutaway="cutaway"
           @fps="fps = $event"
           @quality="quality = $event"
@@ -723,6 +725,16 @@ function duration(a: number, b: number) {
       </button>
     </div>
     <div v-if="settings" class="ops-settings">
+      <label v-if="domain === 'flood'">
+        {{ C("波浪速度", "Wave speed") }}
+        <select v-model.number="waveSpeed" :aria-label="C('波浪速度', 'Wave speed')">
+          <option :value="0">{{ C("静止", "Still") }}</option>
+          <option :value="0.5">0.5×</option>
+          <option :value="1">1×</option>
+          <option :value="2">2×</option>
+          <option :value="4">4×</option>
+        </select>
+      </label>
       <label
         >{{ C("倍速", "Speed")
         }}<select

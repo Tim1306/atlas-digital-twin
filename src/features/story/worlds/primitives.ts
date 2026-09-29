@@ -13,6 +13,7 @@ export interface WorldState {
   budget: number;
   strategy?: ReleasePlan;
   waterPlan?: WaterPlan;
+  waveSpeed?: number;
   cutaway?: boolean;
 }
 export interface SiteAnchor {

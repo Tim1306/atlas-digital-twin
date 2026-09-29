@@ -365,6 +365,7 @@ export function floodWorld(): StoryWorld {
   );
   flowDots.frustumCulled = false;
   group.add(flowDots);
+  let waveTime = 0;
   return {
     group,
     focus: new T.Vector3(-8, 3, 0),
@@ -408,8 +409,9 @@ export function floodWorld(): StoryWorld {
     ],
     update(s) {
       const d = waterDispatch(s.phase, s.progress, s.waterPlan ?? "balanced");
+      waveTime += s.delta * Math.max(0, Math.min(4, s.waveSpeed ?? 2));
       for (const material of [inner, outer, stored, ponded])
-        material.uniforms.time.value = s.time;
+        material.uniforms.time.value = waveTime;
       inner.uniforms.level.value = s.value;
       inner.uniforms.flow.value = d.active ? 1 : 0;
       outer.uniforms.level.value = d.outerLevel;

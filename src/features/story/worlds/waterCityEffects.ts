@@ -42,7 +42,7 @@ float noise(vec2 p) {
     mix(hash(i + vec2(0., 1.)), hash(i + vec2(1., 1.)), f.x), f.y);
 }
 float surface(vec2 p) {
-  vec2 drift = vec2(time * .12, -time * (.18 + flow * .12));
+  vec2 drift = vec2(time * .45, -time * (.65 + flow * .2));
   float broad = noise(p * .23 + drift);
   float detail = noise(p * .71 - drift * 1.4 + broad * 1.8);
   return broad * .65 + detail * .25 + noise(p * 1.43 + drift * .7) * .1;
