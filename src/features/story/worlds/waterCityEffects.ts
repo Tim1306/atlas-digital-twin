@@ -1,5 +1,30 @@
 import * as T from "three";
 import { mesh } from "./primitives";
+// Shared displacement keeps surface lighting aligned with the visible waves.
+const cityWaveShader = `
+float regionHash(vec2 p, float epoch) {
+  return fract(sin(dot(p, vec2(127.1, 311.7)) + epoch * 74.7) * 43758.5453);
+}
+float regionField(vec2 p, float epoch) {
+  vec2 cell = floor(p / 22.), f = fract(p / 22.);
+  f = f * f * (3. - 2. * f);
+  return mix(mix(regionHash(cell, epoch), regionHash(cell + vec2(1., 0.), epoch), f.x),
+    mix(regionHash(cell + vec2(0., 1.), epoch), regionHash(cell + vec2(1.), epoch), f.x), f.y);
+}
+float waveHeight(vec2 p, float t) {
+  // At the default 2x speed, each region cycle lasts three seconds.
+  float cycle = t / 6.;
+  float epoch = floor(cycle), blend = smoothstep(0., 1., fract(cycle));
+  float region = mix(regionField(p, epoch), regionField(p, epoch + 1.), blend);
+  float gain = mix(1., 10., smoothstep(.3, .65, region));
+  return gain * (sin(dot(p, vec2(.19, .13)) + t * 1.6 + .7 * sin(p.y * .07 + t * .31)) * .12
+    + sin(dot(p, vec2(-.11, .24)) - t * 1.3 + .6 * sin(p.x * .09 - t * .27)) * .08);
+}
+float wetWave(vec2 p, float t, float depth) {
+  float wave = waveHeight(p, t) * smoothstep(0., .65, depth);
+  return max(wave, -max(0., depth - .04));
+}
+`;
 export function cityWaterMaterial(color: T.ColorRepresentation) {
   return new T.ShaderMaterial({
     transparent: true,
@@ -16,12 +41,11 @@ uniform float time;
 uniform float level;
 varying float bed;
 varying vec3 world;
+${cityWaveShader}
 void main() {
   bed = position.y;
   vec3 p = position;
-  float shore = smoothstep(0., .65, level - bed);
-  p.y = level + shore * (sin(p.x * .19 + p.z * .13 + time * 1.6) * .12
-    + sin(p.x * -.11 + p.z * .24 - time * 1.3) * .08);
+  p.y = level + wetWave(p.xz, time, level - bed);
   world = (modelMatrix * vec4(p, 1.)).xyz;
   gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.);
 }`,
@@ -32,6 +56,7 @@ uniform float flow;
 uniform vec3 tint;
 varying float bed;
 varying vec3 world;
+${cityWaveShader}
 float hash(vec2 p) {
   return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
@@ -55,10 +80,9 @@ void main() {
   float dx = surface(p + vec2(.18, 0.)) - h;
   float dz = surface(p + vec2(0., .18)) - h;
   float distanceFade = 1. / (1. + length(cameraPosition - world) * .004);
-  float shore = smoothstep(0., .65, depth);
-  float waveA = cos(p.x * .19 + p.y * .13 + time * 1.6) * .12;
-  float waveB = cos(p.x * -.11 + p.y * .24 - time * 1.3) * .08;
-  vec2 slope = vec2(waveA * .19 - waveB * .11, waveA * .13 + waveB * .24) * shore;
+  float wave = wetWave(p, time, depth);
+  vec2 slope = vec2(wetWave(p + vec2(.18, 0.), time, depth) - wave,
+    wetWave(p + vec2(0., .18), time, depth) - wave) / .18;
   vec3 n = normalize(vec3(-slope.x - dx * 2.6 * distanceFade, 1.,
     -slope.y - dz * 2.6 * distanceFade));
   vec3 eye = normalize(cameraPosition - world);
