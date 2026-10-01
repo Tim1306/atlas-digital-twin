@@ -79,13 +79,16 @@ function showRoute() {
 function preset() {
   clear();
   vertices.push(
-    C.Cartographic.fromDegrees(-120.10, 38.944),
+    C.Cartographic.fromDegrees(-120.1, 38.944),
     C.Cartographic.fromDegrees(-120.086, 38.956),
     C.Cartographic.fromDegrees(-120.066, 38.952),
   );
   showRoute();
   const viewer = context.value?.viewer;
-  viewer?.camera.lookAt(C.Cartesian3.fromDegrees(-120.083, 38.95, 2000), new C.HeadingPitchRange(0, -.9, 6500));
+  viewer?.camera.lookAt(
+    C.Cartesian3.fromDegrees(-120.083, 38.95, 2000),
+    new C.HeadingPitchRange(0, -0.9, 6500),
+  );
   viewer?.camera.lookAtTransform(C.Matrix4.IDENTITY);
   notice.value = text(
     "已选太浩湖山地路线，可计算剖面。",
