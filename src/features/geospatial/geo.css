@@ -123,4 +123,7 @@
     height: 50vh;
   }
 }
-.geo-controls input[type="checkbox"] { width:auto; margin:0 8px 0 0; }
+.geo-controls input[type="checkbox"] {
+  width: auto;
+  margin: 0 8px 0 0;
+}

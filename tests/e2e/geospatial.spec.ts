@@ -146,3 +146,71 @@ test("online terrain excavation depth toggle and restoration", async ({
   await expect(page.locator("canvas")).toHaveCount(1);
   expect(errors).toEqual([]);
 });
+
+test("model section clips axes, reverses, boxes and restores without terrain", async ({
+  page,
+}, info) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/lab/model-section");
+  await page.getByRole("button", { name: "English", exact: true }).click();
+  await page.getByRole("button", { name: /Enter operations center/ }).click();
+  await expect(page.getByRole("status")).toHaveText("Example building ready", {
+    timeout: 30000,
+  });
+  await expect(page.locator("canvas")).toHaveCount(1);
+  await page.screenshot({
+    path: info.outputPath("model-section-x.png"),
+    fullPage: true,
+  });
+  const bounds = await page.locator("canvas").boundingBox();
+  expect(bounds).not.toBeNull();
+  if (bounds) {
+    await page.mouse.move(
+      bounds.x + bounds.width / 2,
+      bounds.y + bounds.height / 2,
+    );
+    await page.mouse.down();
+    await page.mouse.move(
+      bounds.x + bounds.width / 2 + 60,
+      bounds.y + bounds.height / 2,
+      { steps: 8 },
+    );
+    await page.mouse.up();
+    await page.getByRole("button", { name: "Reset view", exact: true }).click();
+  }
+  await page.getByLabel("Section position", { exact: true }).fill("6");
+  await expect(page.locator(".geo-stats")).toContainText("6 m");
+  await page.getByLabel("Reverse retained side", { exact: true }).check();
+  await page.getByLabel("Section axis", { exact: true }).selectOption("z");
+  await page.getByLabel("Section position", { exact: true }).fill("12.5");
+  await page.screenshot({
+    path: info.outputPath("model-section-z.png"),
+    fullPage: true,
+  });
+  await page.getByLabel("Section axis", { exact: true }).selectOption("y");
+  await expect(page.locator(".geo-stats")).toContainText("Y section");
+  await page.getByLabel("Section mode", { exact: true }).selectOption("box");
+  await page.getByLabel("Section box size", { exact: true }).fill("60");
+  await page.getByLabel("Show section guide", { exact: true }).check();
+  await expect(page.locator(".geo-stats")).toContainText("60%");
+  await page.waitForTimeout(1000);
+  await page.screenshot({
+    path: info.outputPath("model-section-box.png"),
+    fullPage: true,
+  });
+  await page
+    .getByRole("button", { name: "Restore model", exact: true })
+    .click();
+  await expect(
+    page.getByLabel("Enable clipping", { exact: true }),
+  ).not.toBeChecked();
+  await expect(page.locator(".geo-stats")).toContainText("Full model");
+  await page.getByRole("button", { name: "中文", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "模型剖切", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "地形开挖", exact: true }).click();
+  await expect(page.locator("canvas")).toHaveCount(1);
+  expect(errors).toEqual([]);
+});

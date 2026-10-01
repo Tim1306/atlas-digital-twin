@@ -53,6 +53,11 @@ export const router = createRouter({
       component: () =>
         import("../features/geospatial/TerrainExcavationPage.vue"),
     },
+    {
+      path: "/lab/model-section",
+      meta: { roles: ["admin", "operator", "viewer"] },
+      component: () => import("../features/geospatial/ModelSectionPage.vue"),
+    },
     { path: "/:pathMatch(.*)*", redirect: "/dashboard" },
   ],
 });
