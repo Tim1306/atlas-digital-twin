@@ -143,7 +143,7 @@ async function fullscreen() {
       >
       <h4>{{ t("common.lab") }}</h4>
       <section v-for="group in groups" :key="group.title">
-        <h5>{{ L(group.title) }}</h5>
+        <h5>{{ group.title.startsWith("地理空间") ? (locale === "zh" ? "地理空间 · 12" : "Geospatial · 12") : L(group.title) }}</h5>
         <RouterLink
           v-for="scene in group.items"
           :key="scene.id"
@@ -151,6 +151,15 @@ async function fullscreen() {
           :title="L(scene.title)"
           ><i class="nav-dot" aria-hidden="true"></i
           ><span class="nav-label">{{ L(scene.title) }}</span></RouterLink
+        >
+        <RouterLink
+          v-if="group.title.startsWith('地理空间')"
+          to="/lab/terrain-profile"
+          :title="locale === 'zh' ? '地形剖面' : 'Terrain profile'"
+          ><i class="nav-dot" aria-hidden="true"></i
+          ><span class="nav-label">{{
+            locale === "zh" ? "地形剖面" : "Terrain profile"
+          }}</span></RouterLink
         >
       </section>
     </aside>
