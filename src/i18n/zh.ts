@@ -21,7 +21,7 @@ export default {
     loading: "正在准备场景…",
     retry: "重试",
     unavailable: "场景暂时不可用",
-    mock: "模拟数据 · 非生产系统",
+    mock: "",
     speed: "模拟时钟",
     high: "高",
     medium: "中",

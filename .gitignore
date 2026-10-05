@@ -10,3 +10,4 @@ docs/STAGED_TASK_CARDS.md
 .DS_Store
 .env
 playwright-report/
+.vercel

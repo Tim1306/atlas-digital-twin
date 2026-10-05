@@ -127,6 +127,10 @@ async function fullscreen() {
         ><span class="nav-label">{{ t("common.overview") }}</span></RouterLink
       >
       <h4>{{ t("common.business") }}</h4>
+      <RouterLink to="/fire-management" title="消防管理"
+        ><i class="nav-dot" aria-hidden="true"></i
+        ><span class="nav-label">消防管理</span></RouterLink
+      >
       <RouterLink
         v-for="item in [
           ['flood', '防汛应急'],

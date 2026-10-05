@@ -21,6 +21,11 @@ export const router = createRouter({
       component: () => import("../features/dashboard/DashboardPage.vue"),
     },
     {
+      path: "/fire-management",
+      meta: { roles: ["admin", "operator", "viewer"] },
+      component: () => import("../features/fire/FireManagementPage.vue"),
+    },
+    {
       path: "/story",
       meta: { roles: ["admin", "operator", "viewer"] },
       redirect: "/story/flood",
