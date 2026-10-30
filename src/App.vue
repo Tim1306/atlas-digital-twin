@@ -151,8 +151,8 @@ async function fullscreen() {
           {{
             group.title.startsWith("地理空间")
               ? locale === "zh"
-                ? "地理空间 · 14"
-                : "Geospatial · 14"
+                ? "地理空间 · 15"
+                : "Geospatial · 15"
               : L(group.title)
           }}
         </h5>
@@ -189,6 +189,17 @@ async function fullscreen() {
           ><i class="nav-dot" aria-hidden="true"></i
           ><span class="nav-label">{{
             locale === "zh" ? "模型剖切" : "Model section"
+          }}</span></RouterLink
+        >
+        <RouterLink
+          v-if="group.title.startsWith('地理空间')"
+          to="/lab/river-water"
+          :title="
+            locale === 'zh' ? '河流水面与水下' : 'River surface & underwater'
+          "
+          ><i class="nav-dot" aria-hidden="true"></i
+          ><span class="nav-label">{{
+            locale === "zh" ? "河流水面与水下" : "River surface & underwater"
           }}</span></RouterLink
         >
       </section>

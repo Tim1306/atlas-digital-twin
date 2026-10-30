@@ -1,0 +1,275 @@
+<script setup lang="ts">
+import { ref, reactive, onMounted, onBeforeUnmount } from "vue";
+import { useI18n } from "vue-i18n";
+import { useUiStore } from "../../stores/ui";
+import { useAuthStore } from "../../stores/auth";
+import { createRiverRenderer, type RiverFrame } from "./riverRenderer";
+import { riverDefaults, type RiverView } from "./riverModel";
+import "./river.css";
+const { locale } = useI18n(),
+  ui = useUiStore(),
+  auth = useAuthStore();
+const text = (zh: string, en: string) => (locale.value === "zh" ? zh : en);
+const host = ref<HTMLElement | null>(null),
+  ready = ref(false),
+  failed = ref(false),
+  panel = ref(false),
+  inspection = ref(false),
+  recordedAt = ref(""),
+  view = ref<RiverView>("overview");
+const settings = reactive({ ...riverDefaults });
+const frame = ref<RiverFrame>({
+  moving: false,
+  underwater: false,
+  depth: 0,
+  fps: 0,
+  marker: { x: 0, y: 0, visible: false },
+});
+const views: { id: RiverView; zh: string; en: string; number: string }[] = [
+  { id: "overview", zh: "河道全景", en: "River overview", number: "01" },
+  { id: "surface", zh: "贴水观察", en: "Water surface", number: "02" },
+  { id: "underwater", zh: "进入水下", en: "Go underwater", number: "03" },
+  { id: "pier", zh: "桥墩检查", en: "Inspect pier", number: "04" },
+];
+let engine: ReturnType<typeof createRiverRenderer> | undefined;
+function go(id: RiverView) {
+  view.value = id;
+  inspection.value = id === "pier";
+  frame.value.moving = true;
+  engine?.setView(id);
+}
+function reset() {
+  Object.assign(settings, riverDefaults);
+  recordedAt.value = "";
+  go("overview");
+}
+function record() {
+  if (auth.role === "viewer") return;
+  recordedAt.value = new Date().toLocaleTimeString(
+    locale.value === "zh" ? "zh-CN" : "en-GB",
+    { hour12: false },
+  );
+}
+onMounted(() => {
+  if (!host.value) return;
+  try {
+    engine = createRiverRenderer(
+      host.value,
+      () => settings,
+      () => ui.theme,
+      (value) => {
+        frame.value = value;
+        ready.value = true;
+      },
+      () => go("pier"),
+      () => {
+        failed.value = true;
+        ready.value = false;
+      },
+    );
+  } catch {
+    failed.value = true;
+  }
+});
+onBeforeUnmount(() => engine?.dispose());
+</script>
+<template>
+  <main class="river-lab">
+    <header class="river-title">
+      <div>
+        <span class="river-eyebrow">RIVER OBSERVATORY / 20</span>
+        <h1>{{ text("河流水面与水下", "River surface & underwater") }}</h1>
+      </div>
+      <div class="river-header-actions">
+        <button @click="reset">
+          {{ text("重置实验", "Reset experiment") }}</button
+        ><button
+          :aria-expanded="panel"
+          aria-controls="river-settings"
+          @click="panel = !panel"
+        >
+          {{ text("水体参数", "Water settings") }}
+          <span aria-hidden="true">{{ panel ? "−" : "+" }}</span>
+        </button>
+      </div>
+    </header>
+    <section
+      :data-moving="frame.moving"
+      class="river-stage"
+      :aria-label="text('河道三维观察场景', 'River observation scene')"
+    >
+      <div ref="host" class="river-canvas"></div>
+      <div class="river-position" role="status">
+        <i :class="{ submerged: frame.underwater }"></i
+        >{{
+          failed
+            ? text("渲染不可用，请重试", "Rendering unavailable. Retry.")
+            : !ready
+              ? text("正在构建河谷…", "Building river valley…")
+              : frame.underwater
+                ? text("水下观察", "Underwater observation")
+                : text("水上观察", "Above-water observation")
+        }}<span v-if="ready">{{
+          frame.underwater
+            ? `${text("入水深度", "Depth")} ${frame.depth.toFixed(1)} m`
+            : text("浅滩 / 深潭 / 桥梁", "Shallows / Pool / Bridge")
+        }}</span>
+      </div>
+      <div v-if="failed" class="river-error" role="alert">
+        <p>
+          {{
+            text(
+              "当前图形环境无法渲染该场景。",
+              "The graphics context cannot render this scene.",
+            )
+          }}
+        </p>
+        <button @click="$router.go(0)">{{ text("重新加载", "Reload") }}</button>
+      </div>
+      <nav
+        class="river-views"
+        :aria-label="text('观察视角', 'Observation views')"
+      >
+        <button
+          v-for="item in views"
+          :key="item.id"
+          :disabled="!ready"
+          :aria-pressed="view === item.id"
+          @click="go(item.id)"
+        >
+          <small>{{ item.number }}</small
+          >{{ text(item.zh, item.en) }}
+        </button>
+      </nav>
+      <button
+        v-if="ready && frame.marker.visible && !inspection && !panel"
+        class="river-hotspot"
+        :style="{ left: `${frame.marker.x}px`, top: `${frame.marker.y}px` }"
+        @click="go('pier')"
+      >
+        <span aria-hidden="true">＋</span
+        >{{ text("P-02 · 河床观察点", "P-02 · Riverbed point") }}
+      </button>
+      <aside v-if="panel" id="river-settings" class="river-settings">
+        <div class="river-panel-heading">
+          <h2>{{ text("水体参数", "Water settings") }}</h2>
+          <button
+            :aria-label="text('关闭参数', 'Close settings')"
+            @click="panel = false"
+          >
+            ×
+          </button>
+        </div>
+        <label
+          >{{ text("相对水位", "Water level offset")
+          }}<output>{{ settings.level.toFixed(1) }} m</output
+          ><input
+            v-model.number="settings.level"
+            :aria-label="text('相对水位', 'Water level offset')"
+            type="range"
+            min="-1"
+            max="3"
+            step=".1" /></label
+        ><label
+          >{{ text("流动速度", "Flow speed")
+          }}<output>{{ settings.flow.toFixed(1) }}×</output
+          ><input
+            v-model.number="settings.flow"
+            :aria-label="text('流动速度', 'Flow speed')"
+            type="range"
+            min="0"
+            max="2"
+            step=".1" /></label
+        ><label
+          >{{ text("波纹强度", "Ripple strength")
+          }}<output>{{ settings.waves.toFixed(1) }}×</output
+          ><input
+            v-model.number="settings.waves"
+            :aria-label="text('波纹强度', 'Ripple strength')"
+            type="range"
+            min="0"
+            max="2"
+            step=".1" /></label
+        ><label
+          >{{ text("浑浊度", "Turbidity")
+          }}<output>{{ Math.round(settings.turbidity * 100) }}%</output
+          ><input
+            v-model.number="settings.turbidity"
+            :aria-label="text('浑浊度', 'Turbidity')"
+            type="range"
+            min="0"
+            max="1"
+            step=".05"
+        /></label>
+        <p>
+          {{
+            text(
+              "水位以初始水面为零点；流动速度为动画倍率。",
+              "Water level is relative to the initial surface; flow speed controls animation.",
+            )
+          }}
+        </p>
+      </aside>
+      <aside v-if="inspection && !panel" class="river-inspection">
+        <span class="river-eyebrow"
+          >P-02 / {{ text("水下检查点", "UNDERWATER CHECKPOINT") }}</span
+        >
+        <h2>{{ text("桥墩周边河床", "Riverbed around the pier") }}</h2>
+        <p>
+          {{
+            text(
+              "观察基础周边凹陷、落石与水下能见度。拖动镜头检查不同方向，完成后记录本次观察。",
+              "Inspect the depression, rocks and visibility around the foundation. Orbit to check different sides, then record the observation.",
+            )
+          }}
+        </p>
+        <div class="river-inspection-result" role="log">
+          {{
+            recordedAt
+              ? text(`已记录 · ${recordedAt}`, `Recorded · ${recordedAt}`)
+              : text("待完成观察", "Awaiting observation")
+          }}
+        </div>
+        <div class="river-inspection-actions">
+          <button
+            :disabled="!!recordedAt || auth.role === 'viewer'"
+            @click="record"
+          >
+            {{
+              recordedAt
+                ? text("观察已记录", "Observation recorded")
+                : text("记录观察", "Record observation")
+            }}</button
+          ><button @click="go('overview')">
+            {{ text("返回全景", "Back to overview") }}
+          </button>
+        </div>
+        <small v-if="auth.role === 'viewer'">{{
+          text(
+            "访客可观察，记录需要操作员身份。",
+            "Viewer access is read only. An operator can record observations.",
+          )
+        }}</small>
+      </aside>
+      <footer class="river-hud">
+        <span>{{
+          text(
+            "河谷结构示意 · 非工程评估",
+            "Illustrative river valley · Not an engineering assessment",
+          )
+        }}</span
+        ><span>{{
+          recordedAt
+            ? text("检查点 1 / 1 已记录", "Checkpoint 1 / 1 recorded")
+            : text("检查点 0 / 1", "Checkpoint 0 / 1")
+        }}</span
+        ><span class="river-gesture">{{
+          text(
+            "左键旋转 · 右键平移 · 滚轮缩放",
+            "Drag to orbit · Right-drag to pan · Scroll to zoom",
+          )
+        }}</span>
+      </footer>
+    </section>
+  </main>
+</template>

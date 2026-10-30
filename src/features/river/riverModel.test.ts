@@ -1,0 +1,69 @@
+import { describe, it, expect } from "vitest";
+import * as T from "three";
+import {
+  riverBed,
+  riverCenter,
+  riverPreset,
+  riverWave,
+  immersion,
+  pierX,
+  bridgeZ,
+  type RiverView,
+} from "./riverModel";
+import { buildRiverWorld } from "./riverWorld";
+import { disposeThreeScene } from "../../utils/threeResources";
+describe("river observation model", () => {
+  it("keeps a continuous submerged channel, rising banks and a deeper inspection depression", () => {
+    for (let z = -490; z <= 490; z += 5) {
+      const x = riverCenter(z);
+      expect(riverBed(x, z)).toBeLessThan(-1);
+      expect(riverBed(x - 100, z)).toBeGreaterThan(3);
+      expect(riverBed(x + 100, z)).toBeGreaterThan(3);
+    }
+    expect(riverBed(riverCenter(-100), -100)).toBeLessThan(
+      riverBed(riverCenter(220), 220) - 5,
+    );
+    expect(riverBed(pierX, bridgeZ)).toBeLessThan(
+      riverBed(pierX, bridgeZ + 24),
+    );
+  });
+  it("keeps surface and submerged camera presets usable throughout the adjustable water levels", () => {
+    const views: RiverView[] = ["overview", "surface", "underwater", "pier"];
+    for (const level of [-1, 0, 3])
+      for (const view of views) {
+        const { eye, target } = riverPreset(view, level);
+        expect([...eye, ...target].every(Number.isFinite)).toBe(true);
+        expect(eye[1]).toBeGreaterThan(riverBed(eye[0], eye[2]) + 0.5);
+        if (view === "surface") expect(eye[1]).toBeGreaterThan(level + 0.5);
+        if (view === "underwater" || view === "pier")
+          expect(eye[1]).toBeLessThan(level - 1);
+      }
+    expect(immersion(0.4, 0)).toBe(0);
+    expect(immersion(-0.4, 0)).toBe(1);
+    expect(immersion(0, 0)).toBeCloseTo(0.5);
+    expect(Math.abs(riverWave(100, 200, 50, 2))).toBeLessThanOrEqual(0.34);
+  });
+  it("generates finite geometry and instance transforms, merges bridge parts, and releases scene resources", () => {
+    const scene = new T.Scene();
+    buildRiverWorld(scene);
+    let meshes = 0,
+      instances = 0;
+    scene.traverse((object) => {
+      if (object instanceof T.Mesh) {
+        meshes++;
+        for (const value of object.geometry.attributes.position.array)
+          expect(Number.isFinite(value)).toBe(true);
+      }
+      if (object instanceof T.InstancedMesh) {
+        instances++;
+        expect([...object.instanceMatrix.array].every(Number.isFinite)).toBe(
+          true,
+        );
+      }
+    });
+    expect(meshes).toBeLessThan(20);
+    expect(instances).toBe(3);
+    disposeThreeScene(scene);
+    expect(scene.children).toHaveLength(0);
+  });
+});

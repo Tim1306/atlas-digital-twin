@@ -63,6 +63,11 @@ export const router = createRouter({
       meta: { roles: ["admin", "operator", "viewer"] },
       component: () => import("../features/geospatial/ModelSectionPage.vue"),
     },
+    {
+      path: "/lab/river-water",
+      meta: { roles: ["admin", "operator", "viewer"] },
+      component: () => import("../features/river/RiverLabPage.vue"),
+    },
     { path: "/:pathMatch(.*)*", redirect: "/dashboard" },
   ],
 });

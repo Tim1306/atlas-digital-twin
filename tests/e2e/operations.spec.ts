@@ -142,7 +142,7 @@ test("global themes, compact navigation and persisted preferences", async ({
   const nav = page.locator(".enterprise-nav");
   await expect(nav).toHaveClass(/collapsed/);
   await expect(nav).toHaveCSS("width", "64px");
-  await expect(page.locator('a[href^="/lab/"]')).toHaveCount(19);
+  await expect(page.locator('a[href^="/lab/"]')).toHaveCount(20);
   await nav.hover();
   await expect(nav).not.toHaveClass(/collapsed/);
   await page.mouse.move(600, 100);
