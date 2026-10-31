@@ -267,6 +267,11 @@ test("river automatic tour completes every reach with viewer access", async ({
 test("river patrol infrastructure and issue response change the scene", async ({
   page,
 }, info) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => {
+    if (m.type() === "error") errors.push(m.text());
+  });
   await enter(page);
   await expect(page).toHaveURL(/\/story\/river-patrol$/);
   await expect(page.locator(".river-workbench")).toBeHidden();
@@ -333,4 +338,5 @@ test("river patrol infrastructure and issue response change the scene", async ({
     "Archived 0 / 4",
   );
   await expect(page.locator(".river-case-log li")).toHaveCount(0);
+  expect(errors).toEqual([]);
 });

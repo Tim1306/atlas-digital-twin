@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import * as T from "three";
 import { createPatrolCases, advancePatrol, patrolStages } from "./riverPatrol";
 import { buildPatrolWorld } from "./riverPatrolWorld";
@@ -18,8 +18,11 @@ describe("river patrol response", () => {
     expect(createPatrolCases().bank.status).toBe("pending");
   });
   it("changes actual asset visibility after work and disposes the merged infrastructure", () => {
+    const error = vi.spyOn(console, "error");
     const scene = new T.Scene(),
       world = buildPatrolWorld(scene);
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
     world.update(1, 0);
     expect(scene.getObjectByName("river-bank-repair")!.visible).toBe(false);
     expect(scene.getObjectByName("river-floating-debris")!.visible).toBe(true);

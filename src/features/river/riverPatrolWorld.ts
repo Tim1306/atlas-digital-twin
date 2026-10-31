@@ -390,7 +390,13 @@ export function buildPatrolWorld(scene: T.Scene) {
     for (const obj of [...root.children])
       if (obj instanceof T.Mesh && !Array.isArray(obj.material)) {
         obj.updateMatrix();
-        const g = obj.geometry.clone().applyMatrix4(obj.matrix);
+        let g = obj.geometry.clone().applyMatrix4(obj.matrix);
+        // 基本体包含索引与非索引两类，批次内统一顶点布局。
+        if (g.index) {
+          const expanded = g.toNonIndexed();
+          g.dispose();
+          g = expanded;
+        }
         const list = groups.get(obj.material) ?? [];
         list.push(g);
         groups.set(obj.material, list);
