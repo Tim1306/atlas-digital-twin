@@ -10,7 +10,11 @@ async function enter(page: Page, role = "admin") {
   );
 }
 async function view(page: Page, name: string) {
-  await page.getByRole("button", { name, exact: false }).click();
+  await (
+    name === "Back to overview"
+      ? page.getByRole("button", { name, exact: true })
+      : page.locator(".river-views").getByRole("button", { name, exact: false })
+  ).click();
   await expect(page.locator(".river-stage")).toHaveAttribute(
     "data-moving",
     "false",
@@ -93,9 +97,7 @@ test("river water above and below, settings, inspection and scene cleanup", asyn
   await expect(page.getByRole("status")).toContainText(
     "Above-water observation",
   );
-  await page
-    .getByRole("button", { name: "Reset experiment", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Reset patrol", exact: true }).click();
   await expect(page.locator(".river-hud")).toContainText("Checkpoint 0 / 1");
   await page
     .getByRole("button", { name: "Water settings", exact: false })
@@ -108,11 +110,11 @@ test("river water above and below, settings, inspection and scene cleanup", asyn
     .click();
   await page.getByRole("button", { name: "中文", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "河流水面与水下", exact: true }),
+    page.getByRole("heading", { name: "河道巡检", exact: true }),
   ).toBeVisible();
   await page.getByRole("link", { name: "模型剖切", exact: true }).click();
   await expect(page.locator("canvas")).toHaveCount(1);
-  await page.getByRole("link", { name: "河流水面与水下", exact: true }).click();
+  await page.getByRole("link", { name: "河道巡检", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("水上观察");
   await expect(page.locator("canvas")).toHaveCount(1);
   expect(errors).toEqual([]);
@@ -230,9 +232,7 @@ test("river shallow and deep reaches, tour pause resume seek and manual override
   await expect(page.locator(".river-hud")).toContainText("Checkpoint 0 / 1");
   await page.getByRole("button", { name: "Replay tour", exact: true }).click();
   await expect(stage).toHaveAttribute("data-tour", "playing");
-  await page
-    .getByRole("button", { name: "Reset experiment", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Reset patrol", exact: true }).click();
   await expect(stage).toHaveAttribute("data-tour", "idle");
   await expect(page.getByLabel("Tour playback", { exact: true })).toHaveCount(
     0,
@@ -262,4 +262,65 @@ test("river automatic tour completes every reach with viewer access", async ({
   await expect(page.locator(".river-hud")).toContainText("Checkpoint 0 / 1");
   await expect(page.locator("canvas")).toHaveCount(1);
   expect(errors).toEqual([]);
+});
+
+test("river patrol infrastructure and issue response change the scene", async ({
+  page,
+}, info) => {
+  await enter(page);
+  await expect(page).toHaveURL(/\/story\/river-patrol$/);
+  await expect(
+    page.getByRole("link", { name: "River patrol", exact: true }),
+  ).toHaveCount(1);
+  await expect(
+    page.getByRole("heading", { name: "River patrol", exact: true }),
+  ).toBeVisible();
+  for (const [name, file] of [
+    ["Bank inspection", "patrol-bank"],
+    ["Inspect outfall", "patrol-outfall"],
+    ["Gauging station", "patrol-station"],
+    ["Inspect pier", "patrol-pier"],
+  ]) {
+    await view(page, name);
+    await page.locator(".river-stage").scrollIntoViewIfNeeded();
+    await page.screenshot({
+      path: info.outputPath(`${file}.png`),
+      fullPage: true,
+    });
+  }
+  for (const code of ["B-01", "F-02", "O-03", "P-02"]) {
+    await page
+      .locator(".river-case-list button")
+      .filter({ hasText: code })
+      .click();
+    await expect(page.locator(".river-case-action button")).toHaveText(
+      "Record issue",
+    );
+    for (const label of [
+      "Record issue",
+      "Dispatch work",
+      "Complete work",
+      "Verify and archive",
+    ]) {
+      await page
+        .locator(".river-case-action button")
+        .filter({ hasText: label })
+        .click();
+    }
+    await expect(page.locator(".river-case-action button")).toBeDisabled();
+    await expect(page.locator(".river-case-log li")).toHaveCount(4);
+  }
+  await expect(page.locator(".river-task-heading")).toContainText(
+    "Archived 4 / 4",
+  );
+  await view(page, "Bank inspection");
+  await page.screenshot({
+    path: info.outputPath("patrol-bank-restored.png"),
+    fullPage: true,
+  });
+  await page.getByRole("button", { name: "Reset patrol", exact: true }).click();
+  await expect(page.locator(".river-task-heading")).toContainText(
+    "Archived 0 / 4",
+  );
+  await expect(page.locator(".river-case-log li")).toHaveCount(0);
 });

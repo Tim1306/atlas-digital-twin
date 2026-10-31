@@ -1,11 +1,19 @@
 <script setup lang="ts">
-import { ref, reactive, onMounted, onBeforeUnmount } from "vue";
+import { ref, reactive, computed, onMounted, onBeforeUnmount } from "vue";
 import { useI18n } from "vue-i18n";
 import { useUiStore } from "../../stores/ui";
 import { useAuthStore } from "../../stores/auth";
 import { createRiverRenderer, type RiverFrame } from "./riverRenderer";
 import { riverTourStages, riverTourDuration } from "./riverTour";
 import { riverDefaults, type RiverView } from "./riverModel";
+import {
+  patrolPoints,
+  patrolStages,
+  createPatrolCases,
+  advancePatrol,
+  type PatrolId,
+  type PatrolStatus,
+} from "./riverPatrol";
 import "./river.css";
 const { locale } = useI18n(),
   ui = useUiStore(),
@@ -19,6 +27,65 @@ const host = ref<HTMLElement | null>(null),
   recordedAt = ref(""),
   view = ref<RiverView>("overview");
 const settings = reactive({ ...riverDefaults });
+const cases = reactive(createPatrolCases());
+const selected = ref<PatrolId>("bank");
+const activePoint = computed(() =>
+  patrolPoints.find((p) => p.id === selected.value)!,
+);
+const closedCount = computed(
+  () => patrolPoints.filter((p) => cases[p.id].status === "closed").length,
+);
+const statusText = (status: PatrolStatus) =>
+  text(
+    {
+      pending: "待核查",
+      recorded: "已记录",
+      dispatched: "已派单",
+      treated: "待复核",
+      closed: "已归档",
+    }[status],
+    {
+      pending: "To inspect",
+      recorded: "Recorded",
+      dispatched: "Dispatched",
+      treated: "To verify",
+      closed: "Archived",
+    }[status],
+  );
+const nextText = (status: PatrolStatus) =>
+  text(
+    {
+      pending: "记录异常",
+      recorded: "派单处置",
+      dispatched: "完成处置",
+      treated: "复核归档",
+      closed: "已归档",
+    }[status],
+    {
+      pending: "Record issue",
+      recorded: "Dispatch work",
+      dispatched: "Complete work",
+      treated: "Verify and archive",
+      closed: "Archived",
+    }[status],
+  );
+function selectPoint(id: PatrolId) {
+  go(patrolPoints.find((p) => p.id === id)!.view);
+  selected.value = id;
+}
+function progressCase() {
+  if (!advancePatrol(cases[selected.value], auth.role !== "viewer", Date.now()))
+    return;
+  engine?.setResolved(
+    Object.fromEntries(
+      patrolPoints.map((p) => [
+        p.id,
+        ["treated", "closed"].includes(cases[p.id].status),
+      ]),
+    ),
+  );
+}
+
 const frame = ref<RiverFrame>({
   moving: false,
   view: "overview",
@@ -27,6 +94,7 @@ const frame = ref<RiverFrame>({
   underwater: false,
   depth: 0,
   fps: 0,
+  points: [],
   marker: { x: 0, y: 0, visible: false },
 });
 const views: { id: RiverView; zh: string; en: string; number: string }[] = [
@@ -36,10 +104,14 @@ const views: { id: RiverView; zh: string; en: string; number: string }[] = [
   { id: "surface", zh: "贴水观察", en: "Water surface", number: "04" },
   { id: "underwater", zh: "进入水下", en: "Go underwater", number: "05" },
   { id: "pier", zh: "桥墩检查", en: "Inspect pier", number: "06" },
+  { id: "bank", zh: "岸线隐患", en: "Bank inspection", number: "07" },
+  { id: "outfall", zh: "排口检查", en: "Inspect outfall", number: "08" },
+  { id: "station", zh: "水情监测站", en: "Gauging station", number: "09" },
 ];
 let engine: ReturnType<typeof createRiverRenderer> | undefined;
 function go(id: RiverView) {
   view.value = id;
+  if (id === "pier" || id === "bank" || id === "outfall") selected.value = id;
   inspection.value = id === "pier";
   frame.value.moving = true;
   engine?.setView(id);
@@ -54,10 +126,14 @@ function reset() {
   engine?.tourAction("stop");
   Object.assign(settings, riverDefaults);
   recordedAt.value = "";
+  Object.assign(cases, createPatrolCases());
+  engine?.setResolved({});
   go("overview");
 }
 function record() {
   if (auth.role === "viewer") return;
+  if (cases.pier.status === "pending")
+    advancePatrol(cases.pier, true, Date.now());
   recordedAt.value = new Date().toLocaleTimeString(
     locale.value === "zh" ? "zh-CN" : "en-GB",
     { hour12: false },
@@ -76,7 +152,7 @@ onMounted(() => {
         inspection.value = value.view === "pier";
         ready.value = true;
       },
-      () => go("pier"),
+      (id) => selectPoint(id),
       () => {
         failed.value = true;
         ready.value = false;
@@ -92,8 +168,8 @@ onBeforeUnmount(() => engine?.dispose());
   <main class="river-lab">
     <header class="river-title">
       <div>
-        <span class="river-eyebrow">RIVER OBSERVATORY / 20</span>
-        <h1>{{ text("河流水面与水下", "River surface & underwater") }}</h1>
+        <span class="river-eyebrow">RIVER PATROL / RP-2026-001</span>
+        <h1>{{ text("河道巡检", "River patrol") }}</h1>
       </div>
       <div class="river-header-actions">
         <button class="river-play" :disabled="!ready" @click="toggleTour">
@@ -115,7 +191,7 @@ onBeforeUnmount(() => engine?.dispose());
           {{ text("从头播放", "Restart tour") }}
         </button>
         <button @click="reset">
-          {{ text("重置实验", "Reset experiment") }}</button
+          {{ text("重置巡检", "Reset patrol") }}</button
         ><button
           :aria-expanded="panel"
           aria-controls="river-settings"
@@ -185,6 +261,25 @@ onBeforeUnmount(() => engine?.dispose());
           >{{ text(item.zh, item.en) }}
         </button>
       </nav>
+      <template v-if="ready && !panel">
+        <button
+          v-for="point in frame.points.filter(
+            (p) => p.visible && p.id !== 'pier',
+          )"
+          :key="point.id"
+          class="river-hotspot river-patrol-hotspot"
+          :style="{ left: `${point.x}px`, top: `${point.y}px` }"
+          @click="selectPoint(point.id)"
+        >
+          {{ patrolPoints.find((p) => p.id === point.id)?.code }} ·
+          {{
+            text(
+              patrolPoints.find((p) => p.id === point.id)!.zh,
+              patrolPoints.find((p) => p.id === point.id)!.en,
+            )
+          }}
+        </button>
+      </template>
       <button
         v-if="ready && frame.marker.visible && !inspection && !panel"
         class="river-hotspot"
@@ -361,6 +456,96 @@ onBeforeUnmount(() => engine?.dispose());
           )
         }}</span>
       </footer>
+    </section>
+    <section
+      class="river-workbench"
+      :aria-label="text('巡检任务与处置', 'Patrol task and response')"
+    >
+      <div class="river-task-heading">
+        <div>
+          <span class="river-eyebrow"
+            >RP-2026-001 / {{ text("本次巡检", "CURRENT PATROL") }}</span
+          >
+          <h2>
+            {{
+              text(
+                "岸线 · 排口 · 水下基础",
+                "Shoreline · Outfall · Underwater foundation",
+              )
+            }}
+          </h2>
+        </div>
+        <span
+          >{{ text("已归档", "Archived") }} {{ closedCount }} /
+          {{ patrolPoints.length }} ·
+          {{ text("本地模拟数据", "Local simulated data") }}</span
+        >
+      </div>
+      <div class="river-case-list">
+        <button
+          v-for="point in patrolPoints"
+          :key="point.id"
+          :aria-pressed="selected === point.id"
+          @click="selectPoint(point.id)"
+        >
+          <small
+            >{{ point.code }} · {{ statusText(cases[point.id].status) }}</small
+          ><strong>{{ text(point.zh, point.en) }}</strong
+          ><span>{{ text("定位核查 →", "Locate and inspect →") }}</span>
+        </button>
+      </div>
+      <div class="river-case-detail">
+        <div>
+          <h2>
+            {{ activePoint.code }} · {{ text(activePoint.zh, activePoint.en) }}
+          </h2>
+          <p>{{ text(activePoint.detailZh, activePoint.detailEn) }}</p>
+          <ol class="river-case-stages">
+            <li
+              v-for="stage in patrolStages"
+              :key="stage"
+              :class="{
+                done:
+                  patrolStages.indexOf(stage) <=
+                  patrolStages.indexOf(cases[selected].status),
+              }"
+            >
+              {{ statusText(stage) }}
+            </li>
+          </ol>
+        </div>
+        <div class="river-case-action">
+          <button
+            :disabled="
+              auth.role === 'viewer' || cases[selected].status === 'closed'
+            "
+            @click="progressCase"
+          >
+            {{ nextText(cases[selected].status) }}</button
+          ><small>{{
+            auth.role === "viewer"
+              ? text("访客只读", "Viewer: read only")
+              : text(
+                  "人工确认推进，不自动填写记录",
+                  "Manual confirmation; records are not generated by playback",
+                )
+          }}</small>
+        </div>
+      </div>
+      <ol
+        class="river-case-log"
+        :aria-label="text('处置记录', 'Response history')"
+      >
+        <li v-for="(event, index) in cases[selected].events" :key="index">
+          <time>{{
+            new Date(event.time).toLocaleTimeString(
+              locale === "zh" ? "zh-CN" : "en-GB",
+              { hour12: false },
+            )
+          }}</time>
+          {{ statusText(event.status) }}
+        </li>
+      </ol>
     </section>
   </main>
 </template>

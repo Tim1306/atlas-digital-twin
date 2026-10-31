@@ -1,3 +1,5 @@
+import { buildPatrolWorld } from "./riverPatrolWorld";
+import { patrolPoints, type PatrolId } from "./riverPatrol";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { Reflector } from "three/addons/objects/Reflector.js";
@@ -23,6 +25,7 @@ export interface RiverFrame {
   underwater: boolean;
   depth: number;
   fps: number;
+  points: { id: PatrolId; x: number; y: number; visible: boolean }[];
   marker: { x: number; y: number; visible: boolean };
 }
 export function createRiverRenderer(
@@ -30,7 +33,7 @@ export function createRiverRenderer(
   settings: () => RiverSettings,
   theme: () => string,
   onFrame: (frame: RiverFrame) => void,
-  onSelect: () => void,
+  onSelect: (id: PatrolId) => void,
   onError: () => void,
 ) {
   const cleanup = createCleanupStack();
@@ -128,6 +131,7 @@ export function createRiverRenderer(
     scene.add(sun, sun.target);
     cleanup.add(() => sun.shadow.dispose());
     const world = buildRiverWorld(scene);
+    const patrol = buildPatrolWorld(scene);
     const surfaceGeometry = new T.PlaneGeometry(1, 1900, 72, 500);
     surfaceGeometry.rotateX(-Math.PI / 2);
     const position = surfaceGeometry.attributes.position;
@@ -321,7 +325,14 @@ export function createRiverRenderer(
         (-(e.clientY - r.top) / r.height) * 2 + 1,
       );
       ray.setFromCamera(pointer, camera);
-      if (ray.intersectObject(world.marker).length) onSelect();
+      const hit = ray.intersectObjects([
+        world.marker,
+        ...patrol.markers.filter((m) => m.visible),
+      ])[0];
+      if (hit)
+        onSelect(
+          hit.object === world.marker ? "pier" : (hit.object.name as PatrolId),
+        );
     };
     renderer.domElement.addEventListener("pointerdown", pointerDown);
     renderer.domElement.addEventListener("pointerup", pointerUp);
@@ -403,6 +414,7 @@ export function createRiverRenderer(
         -(((camera.position.z + 120) / 85) ** 2),
       );
       world.update(elapsed, s.level);
+      patrol.update(elapsed, s.level);
       world.marker.visible = true;
       scene.updateMatrixWorld();
       camera.updateMatrixWorld();
@@ -466,6 +478,20 @@ export function createRiverRenderer(
           fps: Math.round(
             frames / Math.max(0.001, (now - previousReport) / 1000),
           ),
+          points: patrol.markers.map((m, i) => {
+            const p = m.position.clone().project(camera);
+            return {
+              id: patrolPoints[i].id,
+              x: (p.x * 0.5 + 0.5) * host.clientWidth,
+              y: (-0.5 * p.y + 0.5) * host.clientHeight,
+              visible:
+                m.visible &&
+                p.z > -1 &&
+                p.z < 1 &&
+                Math.abs(p.x) < 0.92 &&
+                Math.abs(p.y) < 0.75,
+            };
+          }),
           marker: {
             x: (projected.x * 0.5 + 0.5) * host.clientWidth,
             y: (-0.5 * projected.y + 0.5) * host.clientHeight,
@@ -485,6 +511,10 @@ export function createRiverRenderer(
     cleanup.add(() => cancelAnimationFrame(frame));
     return {
       setView,
+      setResolved: (states: Partial<Record<PatrolId, boolean>>) => {
+        patrol.setResolved(states);
+        renderer.shadowMap.needsUpdate = true;
+      },
       tourAction,
       seekTour,
       dispose: () => {

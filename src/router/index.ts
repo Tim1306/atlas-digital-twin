@@ -64,10 +64,11 @@ export const router = createRouter({
       component: () => import("../features/geospatial/ModelSectionPage.vue"),
     },
     {
-      path: "/lab/river-water",
+      path: "/story/river-patrol",
       meta: { roles: ["admin", "operator", "viewer"] },
       component: () => import("../features/river/RiverLabPage.vue"),
     },
+    { path: "/lab/river-water", redirect: "/story/river-patrol" },
     { path: "/:pathMatch(.*)*", redirect: "/dashboard" },
   ],
 });

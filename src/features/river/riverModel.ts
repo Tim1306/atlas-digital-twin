@@ -1,6 +1,14 @@
 import { waveField } from "./riverWaveField";
 export type RiverView =
-  "overview" | "surface" | "underwater" | "pier" | "shallows" | "pool";
+  | "overview"
+  | "surface"
+  | "underwater"
+  | "pier"
+  | "shallows"
+  | "pool"
+  | "bank"
+  | "outfall"
+  | "station";
 export interface RiverSettings {
   level: number;
   flow: number;
@@ -83,6 +91,18 @@ export function riverPreset(
   view: RiverView,
   level: number,
 ): { eye: [number, number, number]; target: [number, number, number] } {
+  if (view === "bank") {
+    const x = riverCenter(215) + riverWidth(215);
+    return { eye: [x - 27, level + 18, 246], target: [x + 8, 3, 213] };
+  }
+  if (view === "outfall") {
+    const x = riverCenter(100) + riverWidth(100);
+    return { eye: [x - 28, level + 10, 123], target: [x, 1.5, 100] };
+  }
+  if (view === "station") {
+    const x = riverCenter(145) + riverWidth(145);
+    return { eye: [x - 23, level + 16, 166], target: [x + 9, 4, 145] };
+  }
   if (view === "overview")
     return { eye: [122, 112, 275], target: [riverCenter(50), 0, 50] };
   if (view === "shallows")

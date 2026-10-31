@@ -145,14 +145,23 @@ async function fullscreen() {
         ><i class="nav-dot" aria-hidden="true"></i
         ><span class="nav-label">{{ t(`story.${item[0]}`) }}</span></RouterLink
       >
+      <RouterLink
+        to="/story/river-patrol"
+        :title="locale === 'zh' ? '河道巡检' : 'River patrol'"
+      >
+        <i class="nav-dot" aria-hidden="true"></i
+        ><span class="nav-label">{{
+          locale === "zh" ? "河道巡检" : "River patrol"
+        }}</span>
+      </RouterLink>
       <h4>{{ t("common.lab") }}</h4>
       <section v-for="group in groups" :key="group.title">
         <h5>
           {{
             group.title.startsWith("地理空间")
               ? locale === "zh"
-                ? "地理空间 · 15"
-                : "Geospatial · 15"
+                ? "地理空间 · 14"
+                : "Geospatial · 14"
               : L(group.title)
           }}
         </h5>
@@ -189,17 +198,6 @@ async function fullscreen() {
           ><i class="nav-dot" aria-hidden="true"></i
           ><span class="nav-label">{{
             locale === "zh" ? "模型剖切" : "Model section"
-          }}</span></RouterLink
-        >
-        <RouterLink
-          v-if="group.title.startsWith('地理空间')"
-          to="/lab/river-water"
-          :title="
-            locale === 'zh' ? '河流水面与水下' : 'River surface & underwater'
-          "
-          ><i class="nav-dot" aria-hidden="true"></i
-          ><span class="nav-label">{{
-            locale === "zh" ? "河流水面与水下" : "River surface & underwater"
           }}</span></RouterLink
         >
       </section>
