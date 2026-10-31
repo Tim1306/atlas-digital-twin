@@ -5,12 +5,14 @@ export interface RiverSettings {
   level: number;
   flow: number;
   waves: number;
+  uneven: boolean;
   turbidity: number;
 }
 export const riverDefaults: Readonly<RiverSettings> = {
   level: 0,
   flow: 1,
   waves: 1,
+  uneven: false,
   turbidity: 0.25,
 };
 export const riverCenter = (z: number) =>
@@ -62,8 +64,16 @@ export function riverWave(
   z: number,
   time: number,
   strength: number,
+  uneven = false,
 ): number {
-  return strength * waveField(x, z, time);
+  if (uneven) return strength * waveField(x, z, time);
+  return (
+    strength *
+    (0.55 + 0.6 * Math.exp(-(((z + 120) / 85) ** 2))) *
+    (0.27 * Math.sin(x * 0.14 + z * 0.22 - time * 1.8) +
+      0.165 * Math.sin(x * 0.37 - z * 0.19 - time * 2.5) +
+      0.075 * Math.sin(x * 0.69 + z * 0.48 - time * 3.1))
+  );
 }
 export function immersion(cameraY: number, surfaceY: number): number {
   const t = Math.max(0, Math.min(1, (surfaceY - cameraY + 0.25) / 0.5));

@@ -8,18 +8,24 @@ float ripples(vec2 p,float t){
 }
 `;
 export const riverVertex = /* glsl */ `
-uniform float uTime,uLevel,uWaves;
+uniform float uTime,uLevel,uWaves,uUneven;
 varying vec3 vWorld; varying vec4 vClip; varying float vDepth; varying vec2 vWaveSlope;
 ${waveFieldGlsl}
 void main(){
  vec3 p=position;
+ if(uUneven>.5){
  p.y=uLevel+uWaves*waveField(p.xz,uTime);
  vWaveSlope=vec2(waveField(p.xz+vec2(.15,0),uTime)-waveField(p.xz-vec2(.15,0),uTime),waveField(p.xz+vec2(0,.15),uTime)-waveField(p.xz-vec2(0,.15),uTime))/.3;
+ }else{
+ float pool=exp(-pow((p.z+120.)/85.,2.));
+ p.y=uLevel+uWaves*(.55+.6*pool)*(.27*sin(p.x*.14+p.z*.22-uTime*1.8)+.165*sin(p.x*.37-p.z*.19-uTime*2.5)+.075*sin(p.x*.69+p.z*.48-uTime*3.1));
+ vWaveSlope=vec2(0.);
+ }
  vWorld=p;vec4 mv=viewMatrix*vec4(p,1.);vDepth=-mv.z;vClip=projectionMatrix*mv;gl_Position=vClip;
 }
 `;
 export const riverFragment = /* glsl */ `
-uniform float uTime,uWaves,uTurbidity,uNear,uFar,uUnder,uDay;
+uniform float uTime,uWaves,uTurbidity,uNear,uFar,uUnder,uDay,uUneven;
 uniform sampler2D uReflection,uRefraction,uDepth;
 uniform mat4 uReflectionMatrix;
 uniform vec2 uPiers[3];
@@ -66,8 +72,19 @@ void main(){
  vec2 g0=waveGradient(p-flow*(phase0-.5)*7.,footprint,pool);
  vec2 g1=waveGradient(p-flow*(phase1-.5)*7.,footprint,pool);
  vec2 slope=mix(g1,g0,blend)*mix(.72,1.3,pool);
+ if(uUneven>.5){
  float patches=.85+.4*sin(p.x*.055+p.y*.027-uTime*.27)*sin(p.y*.043+p.x*.021-uTime*.19);
  slope=slope*patches+vWaveSlope;
+ }else{
+ float a=p.x*.14+p.y*.22-uTime*1.8;
+ float b=p.x*.37-p.y*.19-uTime*2.5;
+ float c=p.x*.69+p.y*.48-uTime*3.1;
+ float height=.27*sin(a)+.165*sin(b)+.075*sin(c);
+ vec2 geometricSlope=.27*vec2(.14,.22)*cos(a)+.165*vec2(.37,-.19)*cos(b)+.075*vec2(.69,.48)*cos(c);
+ geometricSlope*=.55+.6*pool;
+ geometricSlope.y+=height*.6*pool*(-2.*(p.y+120.)/(85.*85.));
+ slope+=geometricSlope;
+ }
  float distanceFade=mix(1.,.6,smoothstep(35.,450.,distance(cameraPosition,vWorld)));
  vec3 N=normalize(vec3(-slope.x*uWaves*distanceFade,1.,-slope.y*uWaves*distanceFade));
  vec3 V=normalize(cameraPosition-vWorld);if(!gl_FrontFacing)N=-N;

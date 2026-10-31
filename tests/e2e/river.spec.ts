@@ -54,6 +54,13 @@ test("river water above and below, settings, inspection and scene cleanup", asyn
   await page
     .getByRole("button", { name: "Water settings", exact: false })
     .click();
+  await expect(
+    page.getByRole("checkbox", { name: "Uneven wave groups" }),
+  ).not.toBeChecked();
+  await page.getByRole("checkbox", { name: "Uneven wave groups" }).check();
+  await expect(
+    page.getByRole("checkbox", { name: "Uneven wave groups" }),
+  ).toBeChecked();
   await page.getByLabel("Water level offset", { exact: true }).fill("2");
   await page.getByLabel("Flow speed", { exact: true }).fill("0");
   await page.getByLabel("Ripple strength", { exact: true }).fill("1.5");
@@ -90,6 +97,15 @@ test("river water above and below, settings, inspection and scene cleanup", asyn
     .getByRole("button", { name: "Reset experiment", exact: true })
     .click();
   await expect(page.locator(".river-hud")).toContainText("Checkpoint 0 / 1");
+  await page
+    .getByRole("button", { name: "Water settings", exact: false })
+    .click();
+  await expect(
+    page.getByRole("checkbox", { name: "Uneven wave groups" }),
+  ).not.toBeChecked();
+  await page
+    .getByRole("button", { name: "Close settings", exact: true })
+    .click();
   await page.getByRole("button", { name: "中文", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "河流水面与水下", exact: true }),

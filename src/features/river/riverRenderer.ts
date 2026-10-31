@@ -165,6 +165,7 @@ export function createRiverRenderer(
       uTime: { value: 0 },
       uLevel: { value: 0 },
       uWaves: { value: 1 },
+      uUneven: { value: 0 },
       uTurbidity: { value: 0.25 },
       uNear: { value: camera.near },
       uFar: { value: camera.far },
@@ -383,11 +384,18 @@ export function createRiverRenderer(
         );
       const height =
           s.level +
-          riverWave(camera.position.x, camera.position.z, elapsed, s.waves),
+          riverWave(
+            camera.position.x,
+            camera.position.z,
+            elapsed,
+            s.waves,
+            s.uneven,
+          ),
         under = immersion(camera.position.y, height);
       uniforms.uTime.value = elapsed;
       uniforms.uLevel.value = s.level;
       uniforms.uWaves.value = s.waves;
+      uniforms.uUneven.value = Number(s.uneven);
       uniforms.uTurbidity.value = s.turbidity;
       uniforms.uUnder.value = under;
       uniforms.uDay.value = day;

@@ -173,6 +173,11 @@
   width: 100%;
   accent-color: var(--accent);
 }
+.river-settings input[type="checkbox"] {
+  display: inline-block;
+  width: auto;
+  margin: 0 8px 0 0;
+}
 .river-settings p,
 .river-inspection p {
   font-size: 11px;

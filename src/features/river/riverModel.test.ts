@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import * as T from "three";
 import {
+  riverDefaults,
   riverBed,
   riverCenter,
   riverPreset,
@@ -50,9 +51,22 @@ describe("river observation model", () => {
     expect(immersion(0, 0)).toBeCloseTo(0.5);
     expect(Math.abs(riverWave(100, 200, 50, 2))).toBeLessThanOrEqual(2.5875);
   });
+  it("defaults to the previous wave shape and allows opting into wave groups", () => {
+    expect(riverDefaults.uneven).toBe(false);
+    const x = 7,
+      z = -120,
+      t = 3;
+    const previous =
+      (0.55 + 0.6 * Math.exp(-(((z + 120) / 85) ** 2))) *
+      (0.27 * Math.sin(x * 0.14 + z * 0.22 - t * 1.8) +
+        0.165 * Math.sin(x * 0.37 - z * 0.19 - t * 2.5) +
+        0.075 * Math.sin(x * 0.69 + z * 0.48 - t * 3.1));
+    expect(riverWave(x, z, t, 1)).toBeCloseTo(previous);
+    expect(riverWave(x, z, t, 1, true)).not.toBeCloseTo(previous);
+  });
   it("produces visible animated crests while keeping the maximum setting bounded", () => {
     const samples = Array.from({ length: 400 }, (_, i) =>
-      riverWave(riverCenter(-120), -120, i * 0.05, 1),
+      riverWave(riverCenter(-120), -120, i * 0.05, 1, true),
     );
     expect(Math.max(...samples) - Math.min(...samples)).toBeGreaterThan(1.0);
     for (const height of samples) {
@@ -66,7 +80,7 @@ describe("river observation model", () => {
       Math.sqrt(
         Array.from(
           { length: 600 },
-          (_, i) => riverWave(x, z, i * 0.1, 1) ** 2,
+          (_, i) => riverWave(x, z, i * 0.1, 1, true) ** 2,
         ).reduce((a, b) => a + b, 0) / 600,
       );
     const center = riverCenter(-120);
@@ -77,7 +91,8 @@ describe("river observation model", () => {
     for (let t = 0; t < 20; t += 0.1) {
       expect(
         Math.abs(
-          riverWave(center, -120, t + 0.016, 2) - riverWave(center, -120, t, 2),
+          riverWave(center, -120, t + 0.016, 2, true) -
+            riverWave(center, -120, t, 2, true),
         ),
       ).toBeLessThan(0.1);
     }

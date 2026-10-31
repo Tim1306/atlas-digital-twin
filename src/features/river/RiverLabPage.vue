@@ -204,6 +204,10 @@ onBeforeUnmount(() => engine?.dispose());
             ×
           </button>
         </div>
+        <label>
+          <input v-model="settings.uneven" type="checkbox" />
+          {{ text("不均匀波群", "Uneven wave groups") }}
+        </label>
         <label
           >{{ text("相对水位", "Water level offset")
           }}<output>{{ settings.level.toFixed(1) }} m</output
