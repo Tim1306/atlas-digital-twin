@@ -1,3 +1,4 @@
+import { waveField } from "./riverWaveField";
 export type RiverView =
   "overview" | "surface" | "underwater" | "pier" | "shallows" | "pool";
 export interface RiverSettings {
@@ -62,13 +63,7 @@ export function riverWave(
   time: number,
   strength: number,
 ): number {
-  return (
-    strength *
-    (0.55 + 0.6 * Math.exp(-(((z + 120) / 85) ** 2))) *
-    (0.27 * Math.sin(x * 0.14 + z * 0.22 - time * 1.8) +
-      0.165 * Math.sin(x * 0.37 - z * 0.19 - time * 2.5) +
-      0.075 * Math.sin(x * 0.69 + z * 0.48 - time * 3.1))
-  );
+  return strength * waveField(x, z, time);
 }
 export function immersion(cameraY: number, surfaceY: number): number {
   const t = Math.max(0, Math.min(1, (surfaceY - cameraY + 0.25) / 0.5));

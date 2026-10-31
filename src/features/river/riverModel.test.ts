@@ -48,18 +48,39 @@ describe("river observation model", () => {
     expect(immersion(0.4, 0)).toBe(0);
     expect(immersion(-0.4, 0)).toBe(1);
     expect(immersion(0, 0)).toBeCloseTo(0.5);
-    expect(Math.abs(riverWave(100, 200, 50, 2))).toBeLessThanOrEqual(1.18);
+    expect(Math.abs(riverWave(100, 200, 50, 2))).toBeLessThanOrEqual(2.5875);
   });
   it("produces visible animated crests while keeping the maximum setting bounded", () => {
     const samples = Array.from({ length: 400 }, (_, i) =>
       riverWave(riverCenter(-120), -120, i * 0.05, 1),
     );
-    expect(Math.max(...samples) - Math.min(...samples)).toBeGreaterThan(0.6);
+    expect(Math.max(...samples) - Math.min(...samples)).toBeGreaterThan(1.0);
     for (const height of samples) {
       expect(Number.isFinite(height)).toBe(true);
-      expect(Math.abs(height * 2)).toBeLessThanOrEqual(1.173);
+      expect(Math.abs(height * 2)).toBeLessThanOrEqual(2.5875);
     }
     expect(riverWave(0, -120, 1, 0)).toBe(0);
+  });
+  it("varies wave energy across the channel and evolves smoothly", () => {
+    const energy = (x: number, z: number) =>
+      Math.sqrt(
+        Array.from(
+          { length: 600 },
+          (_, i) => riverWave(x, z, i * 0.1, 1) ** 2,
+        ).reduce((a, b) => a + b, 0) / 600,
+      );
+    const center = riverCenter(-120);
+    expect(energy(center, -120)).toBeGreaterThan(
+      energy(center + 60, -120) * 1.5,
+    );
+    expect(energy(center, -120)).toBeGreaterThan(energy(riverCenter(215), 215));
+    for (let t = 0; t < 20; t += 0.1) {
+      expect(
+        Math.abs(
+          riverWave(center, -120, t + 0.016, 2) - riverWave(center, -120, t, 2),
+        ),
+      ).toBeLessThan(0.1);
+    }
   });
   it("generates finite geometry and instance transforms, merges bridge parts, and releases scene resources", () => {
     const scene = new T.Scene();
