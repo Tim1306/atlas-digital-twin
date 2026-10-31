@@ -11,7 +11,8 @@ uniform float uTime,uLevel,uWaves;
 varying vec3 vWorld; varying vec4 vClip; varying float vDepth;
 void main(){
  vec3 p=position;
- p.y=uLevel+uWaves*(.09*sin(p.x*.14+p.z*.22-uTime*1.8)+.055*sin(p.x*.37-p.z*.19-uTime*2.5)+.025*sin(p.x*.69+p.z*.48-uTime*3.1));
+ float pool=exp(-pow((p.z+120.)/85.,2.));
+ p.y=uLevel+uWaves*(.55+.6*pool)*(.09*sin(p.x*.14+p.z*.22-uTime*1.8)+.055*sin(p.x*.37-p.z*.19-uTime*2.5)+.025*sin(p.x*.69+p.z*.48-uTime*3.1));
  vWorld=p;vec4 mv=viewMatrix*vec4(p,1.);vDepth=-mv.z;vClip=projectionMatrix*mv;gl_Position=vClip;
 }
 `;
@@ -20,6 +21,7 @@ uniform float uTime,uWaves,uTurbidity,uNear,uFar,uUnder,uDay;
 uniform sampler2D uReflection,uRefraction,uDepth;
 uniform mat4 uReflectionMatrix;
 uniform vec2 uPiers[3];
+uniform vec3 uFogColor;
 varying vec3 vWorld; varying vec4 vClip; varying float vDepth;
 #include <packing>
 ${riverNoise}
@@ -31,8 +33,8 @@ vec3 gradientNoise(vec2 p){
  float k=a-b-c+d;
  return vec3(a+(b-a)*u.x+(c-a)*u.y+k*u.x*u.y,du.x*((b-a)+k*u.y),du.y*((c-a)+k*u.x));
 }
-vec2 waveGradient(vec2 p,float footprint){
- vec2 g=vec2(0);float frequency=.62,amplitude=.55;
+vec2 waveGradient(vec2 p,float footprint,float pool){
+ vec2 g=vec2(0);float frequency=mix(.95,.36,pool),amplitude=.55;
  mat2 rotation=mat2(.8,-.6,.6,.8),transform=mat2(1.);
  for(int i=0;i<4;i++){
   vec3 n=gradientNoise(p*frequency);
@@ -44,9 +46,11 @@ vec2 waveGradient(vec2 p,float footprint){
 }
 void main(){
  vec2 p=vWorld.xz;
+ float pool=exp(-pow((p.y+120.)/85.,2.));
+ float shallow=exp(-pow((p.y-215.)/85.,2.));
  float center=32.*sin(p.y*.007)+15.*sin(p.y*.016);
  float tangent=.224*cos(p.y*.007)+.24*cos(p.y*.016);
- vec2 flow=normalize(vec2(-tangent,-1.))*(1.25+.4*cos((p.x-center)*.045));
+ vec2 flow=normalize(vec2(-tangent,-1.))*(1.25+.4*cos((p.x-center)*.045))*(1.+shallow*.35-pool*.4);
  float wake=0.;
  for(int i=0;i<3;i++){
   vec2 delta=p-uPiers[i];float r=max(length(delta),2.2);vec2 n=delta/r;
@@ -57,9 +61,9 @@ void main(){
  float phase0=fract(uTime*.13),phase1=fract(uTime*.13+.5);
  float blend=1.-abs(phase0*2.-1.);
  float footprint=max(length(dFdx(p)),length(dFdy(p)));
- vec2 g0=waveGradient(p-flow*(phase0-.5)*7.,footprint);
- vec2 g1=waveGradient(p-flow*(phase1-.5)*7.,footprint);
- vec2 slope=mix(g1,g0,blend)*.8;
+ vec2 g0=waveGradient(p-flow*(phase0-.5)*7.,footprint,pool);
+ vec2 g1=waveGradient(p-flow*(phase1-.5)*7.,footprint,pool);
+ vec2 slope=mix(g1,g0,blend)*mix(.72,1.3,pool);
  slope+=vec2(.013*cos(p.x*.14+p.y*.22-uTime*1.8),.020*cos(p.x*.14+p.y*.22-uTime*1.8));
  float distanceFade=mix(1.,.6,smoothstep(35.,450.,distance(cameraPosition,vWorld)));
  vec3 N=normalize(vec3(-slope.x*uWaves*distanceFade,1.,-slope.y*uWaves*distanceFade));
@@ -73,8 +77,9 @@ void main(){
  float distortedZ=-perspectiveDepthToViewZ(texture2D(uDepth,uv).x,uNear,uFar);
  if(distortedZ<vDepth)uv=screen;
  vec3 transmitted=texture2D(uRefraction,uv).rgb;
- vec3 absorption=vec3(.19,.085,.045)*(1.+uTurbidity*2.);
- vec3 waterColor=mix(vec3(.006,.038,.052),vec3(.055,.065,.032),uTurbidity)*mix(.55,1.,uDay);
+ vec3 absorption=mix(vec3(.14,.055,.026),vec3(.23,.10,.047),pool)*(1.-shallow*.5)*(1.+uTurbidity*2.);
+ vec3 clearColor=mix(vec3(.012,.07,.064),vec3(.003,.020,.037),pool);
+ vec3 waterColor=mix(clearColor,vec3(.055,.065,.032),uTurbidity*.6)*mix(.55,1.,uDay);
  vec3 attenuation=exp(-absorption*min(thickness,70.));
  vec3 refraction=transmitted*attenuation+waterColor*(1.-attenuation);
  vec4 rp=uReflectionMatrix*vec4(vWorld,1.);
@@ -86,14 +91,14 @@ void main(){
  float spec=pow(max(dot(N,H),0.),260.)*.5+pow(max(dot(N,H),0.),65.)*.025;
  color+=vec3(1.,.9,.7)*spec*mix(.22,1.,uDay);
  float shore=(1.-smoothstep(.15,1.1,thickness))*smoothstep(.44,.67,noise21(p*1.4+vec2(0,uTime*.8)));
- float foam=clamp(shore*.16+wake*.20*noise21(p*2.-flow*uTime),0.,.35);
+ float foam=clamp(shore*(.16+shallow*.15)+wake*.20*noise21(p*2.-flow*uTime),0.,.35);
  color=mix(color,vec3(.38,.44,.40),foam);
  if(uUnder>.5){
   vec3 underside=mix(transmitted,vec3(.09,.32,.3),.45);
   color=mix(underside,vec3(.025,.12,.13),pow(1.-nv,3.)*.5);
  }
- float haze=1.-exp(-distance(cameraPosition,vWorld)*.0013);
- color=mix(color,mix(vec3(.025,.045,.065),vec3(.18,.27,.36),uDay),haze);
+ float haze=1.-exp(-pow(distance(cameraPosition,vWorld)*.0018,2.));
+ color=mix(color,uFogColor,haze);
  gl_FragColor=vec4(color,1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
@@ -101,7 +106,7 @@ void main(){
 `;
 export const underwaterFragment = /* glsl */ `
 uniform sampler2D tScene,tDepth;
-uniform float uNear,uFar,uUnder,uTurbidity,uTime,uDay;
+uniform float uNear,uFar,uUnder,uTurbidity,uTime,uDay,uPool;
 uniform mat4 uInverseProjection;
 varying vec2 vUv;
 #include <packing>
@@ -112,8 +117,8 @@ void main(){
  float distanceZ=-perspectiveDepthToViewZ(depth,uNear,uFar);
  vec4 ray=uInverseProjection*vec4(uv*2.-1.,1.,1.);float rayLength=length(ray.xyz)/max(.001,abs(ray.z));
  float d=min(distanceZ*rayLength,500.);
- vec3 fog=mix(vec3(.008,.065,.068),vec3(.035,.07,.042),uTurbidity)*mix(.65,1.,uDay);
- vec3 attenuation=exp(-vec3(.10,.038,.026)*d*(.55+uTurbidity*2.));
+ vec3 fog=mix(mix(vec3(.008,.065,.068),vec3(.004,.028,.038),uPool),vec3(.035,.07,.042),uTurbidity)*mix(.65,1.,uDay);
+ vec3 attenuation=exp(-vec3(.10,.038,.026)*d*(.55+uTurbidity*2.+uPool*.55));
  vec3 underwater=color*attenuation+fog*(1.-attenuation);
  float shaft=pow(max(0.,sin(uv.x*15.+uv.y*3.+uTime*.09)),12.)*.025*(1.-uv.y);
  underwater+=vec3(.18,.42,.34)*shaft*exp(-d*.025);

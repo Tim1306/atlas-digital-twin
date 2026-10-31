@@ -21,14 +21,21 @@ describe("river observation model", () => {
       expect(riverBed(x + 100, z)).toBeGreaterThan(3);
     }
     expect(riverBed(riverCenter(-100), -100)).toBeLessThan(
-      riverBed(riverCenter(220), 220) - 5,
+      riverBed(riverCenter(220), 220) - 9,
     );
     expect(riverBed(pierX, bridgeZ)).toBeLessThan(
       riverBed(pierX, bridgeZ + 24),
     );
   });
   it("keeps surface and submerged camera presets usable throughout the adjustable water levels", () => {
-    const views: RiverView[] = ["overview", "surface", "underwater", "pier"];
+    const views: RiverView[] = [
+      "overview",
+      "surface",
+      "underwater",
+      "pier",
+      "shallows",
+      "pool",
+    ];
     for (const level of [-1, 0, 3])
       for (const view of views) {
         const { eye, target } = riverPreset(view, level);
@@ -62,7 +69,7 @@ describe("river observation model", () => {
       }
     });
     expect(meshes).toBeLessThan(20);
-    expect(instances).toBe(3);
+    expect(instances).toBe(4);
     disposeThreeScene(scene);
     expect(scene.children).toHaveLength(0);
   });

@@ -325,3 +325,84 @@
     font-size: 10px;
   }
 }
+.river-lab .river-play {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.river-tour {
+  position: absolute;
+  left: 20px;
+  bottom: 58px;
+  width: min(520px, calc(100% - 40px));
+  padding: 13px 16px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--panel) 95%, transparent);
+}
+.river-tour > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 15px;
+  font-size: 10px;
+  color: var(--accent);
+}
+.river-tour time {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.river-tour p {
+  font-size: 12px;
+  margin: 9px 0;
+  color: var(--text);
+  line-height: 1.6;
+}
+.river-tour input {
+  width: 100%;
+  accent-color: var(--accent);
+  display: block;
+  margin-top: 8px;
+}
+@media (max-width: 1100px) {
+  .river-stage:has(.river-inspection) .river-tour {
+    width: calc(100% - 355px);
+  }
+  .river-views {
+    max-width: calc(100% - 40px);
+  }
+}
+@media (max-width: 700px) {
+  .river-header-actions {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+  }
+  .river-tour {
+    left: 12px;
+    bottom: 66px;
+    width: calc(100% - 24px);
+    padding: 10px 12px;
+  }
+  .river-stage:has(.river-inspection) .river-tour {
+    width: calc(100% - 24px);
+    bottom: 340px;
+  }
+  .river-views {
+    max-width: calc(100% - 24px);
+  }
+  .river-stage:has(.river-settings) .river-tour {
+    display: none;
+  }
+}
+@media (max-width: 700px) {
+  .river-title {
+    flex-wrap: wrap;
+  }
+  .river-stage:has(.river-inspection) .river-tour {
+    bottom: 66px;
+  }
+  .river-stage:has(.river-tour) .river-inspection {
+    bottom: 174px;
+  }
+  .river-stage:has(.river-tour) .river-inspection p {
+    display: none;
+  }
+}

@@ -1,4 +1,5 @@
-export type RiverView = "overview" | "surface" | "underwater" | "pier";
+export type RiverView =
+  "overview" | "surface" | "underwater" | "pier" | "shallows" | "pool";
 export interface RiverSettings {
   level: number;
   flow: number;
@@ -16,7 +17,7 @@ export const riverCenter = (z: number) =>
 export const riverWidth = (z: number) => 32 + 7 * Math.sin(z * 0.009);
 export const bridgeZ = 52;
 export const pierX = riverCenter(bridgeZ) + 10;
-function groundNoise(x: number, z: number): number {
+export function groundNoise(x: number, z: number): number {
   const ix = Math.floor(x),
     iz = Math.floor(z),
     fx = x - ix,
@@ -35,18 +36,22 @@ function groundNoise(x: number, z: number): number {
 export function riverBed(x: number, z: number): number {
   const d = Math.abs(x - riverCenter(z)),
     w = riverWidth(z);
-  const pool = 5 * Math.exp(-(((z + 100) / 90) ** 2));
-  const depth = 5 + pool - 2.6 * Math.exp(-(((z - 220) / 100) ** 2));
+  const pool = 9 * Math.exp(-(((z + 120) / 85) ** 2));
+  const depth = 5 + pool - 3.1 * Math.exp(-(((z - 215) / 85) ** 2));
   const t = Math.min(1, d / (w + 16));
   const channel = -depth + (depth + 5) * t ** 3;
+  const foothill = Math.max(0, d - w - 16),
+    envelope = 1 - Math.exp(-foothill / 75);
+  const ridge = 1 - Math.abs(groundNoise(x * 0.016, z * 0.012) * 2 - 1);
   const hills =
-    Math.max(0, d - w - 16) * 0.25 +
-    Math.max(0, d - w - 26) * (0.4 + 0.24 * Math.sin(z * 0.018 + x * 0.014));
+    foothill * 0.25 +
+    envelope * (18 + ridge * 52 + groundNoise(x * 0.032, z * 0.025) * 24) +
+    envelope * (groundNoise(x * 0.085, z * 0.08) - 0.5) * 9;
   const bank = Math.min(1, Math.max(0, (d - w + 6) / 36));
   const detail =
     (groundNoise(x * 0.07, z * 0.07) - 0.5) * 5 * bank +
-    (groundNoise(x * 0.22, z * 0.22) - 0.5) * 1.4 +
-    (groundNoise(x * 0.6, z * 0.6) - 0.5) * 0.4;
+    (groundNoise(x * 0.22, z * 0.22) - 0.5) * 0.75 +
+    (groundNoise(x * 0.6, z * 0.6) - 0.5) * 0.2;
   const scour =
     3.2 * Math.exp(-(((x - pierX) / 7) ** 2) - ((z - bridgeZ) / 10) ** 2);
   return channel + hills + detail - scour;
@@ -59,6 +64,7 @@ export function riverWave(
 ): number {
   return (
     strength *
+    (0.55 + 0.6 * Math.exp(-(((z + 120) / 85) ** 2))) *
     (0.09 * Math.sin(x * 0.14 + z * 0.22 - time * 1.8) +
       0.055 * Math.sin(x * 0.37 - z * 0.19 - time * 2.5) +
       0.025 * Math.sin(x * 0.69 + z * 0.48 - time * 3.1))
@@ -73,7 +79,17 @@ export function riverPreset(
   level: number,
 ): { eye: [number, number, number]; target: [number, number, number] } {
   if (view === "overview")
-    return { eye: [114, 78, 225], target: [riverCenter(50), 0, 50] };
+    return { eye: [122, 112, 275], target: [riverCenter(50), 0, 50] };
+  if (view === "shallows")
+    return {
+      eye: [riverCenter(220) + 8, level + 4.8, 238],
+      target: [riverCenter(213) - 2, -0.8, 213],
+    };
+  if (view === "pool")
+    return {
+      eye: [riverCenter(-100) + 20, level + 7, -76],
+      target: [riverCenter(-125), level - 1.5, -125],
+    };
   if (view === "surface")
     return {
       eye: [riverCenter(140) + 10, level + 2.8, 140],

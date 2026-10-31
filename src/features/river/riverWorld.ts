@@ -4,6 +4,7 @@ import {
   riverBed,
   riverCenter,
   riverWidth,
+  groundNoise,
   bridgeZ,
   pierX,
 } from "./riverModel";
@@ -34,7 +35,7 @@ export function buildRiverWorld(scene: T.Scene) {
           `#include <color_fragment>
         ${
           grain
-            ? `float grain=noise21(vRiverPosition.xz*3.3)*.5+noise21(vRiverPosition.xz*17.)*.22+noise21(vRiverPosition.xz*.21)*.28;
+            ? `float grain=noise21(vRiverPosition.xz*3.3)*.35+noise21(vRiverPosition.xy*3.3)*.15+noise21(vRiverPosition.xz*17.)*.22+noise21(vRiverPosition.xz*.21)*.28;
         diffuseColor.rgb*=.42+grain*.9;
         float strata=noise21(vRiverPosition.xy*.55+noise21(vRiverPosition.xz*.12));diffuseColor.rgb*=.84+strata*.3;
         `
@@ -46,39 +47,58 @@ export function buildRiverWorld(scene: T.Scene) {
         cp+=vec2(sin(cp.y*.8+uRiverTime*.2),cos(cp.x*.9-uRiverTime*.18))*1.2;
         float caustic=pow(1.-abs(sin(cp.x+sin(cp.y*1.7))*.65+cos(cp.y+sin(cp.x*1.3))*.35),14.);
         float submerged=1.-smoothstep(uRiverLevel-.4,uRiverLevel,vRiverPosition.y);
-        diffuseColor.rgb+=vec3(.36,.47,.26)*caustic*submerged*exp(-max(0.,uRiverLevel-vRiverPosition.y)*.09);
+        float pool=exp(-pow((vRiverPosition.z+120.)/85.,2.));
+        diffuseColor.rgb+=vec3(.24,.34,.18)*caustic*submerged*exp(-max(0.,uRiverLevel-vRiverPosition.y)*.11)*(1.-pool*.45);
         `,
+        );
+      if (grain)
+        shader.fragmentShader = shader.fragmentShader.replace(
+          "#include <normal_fragment_maps>",
+          `#include <normal_fragment_maps>
+        float pixelFootprint=max(length(dFdx(vRiverPosition)),length(dFdy(vRiverPosition)));
+        float detailWeight=1.-smoothstep(.12,.75,pixelFootprint);
+        float bump=(noise21(vRiverPosition.xz*2.5)*.025+noise21(vRiverPosition.xy*5.)*.01)*detailWeight;
+        vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition);
+        vec3 rx=cross(sy,normal),ry=cross(normal,sx);float determinant=dot(sx,rx);
+        vec3 gradient=sign(determinant)*(dFdx(bump)*rx+dFdy(bump)*ry);
+        normal=normalize(abs(determinant)*normal-gradient);
+      `,
         );
     };
     return material;
   };
-  const terrain = new T.PlaneGeometry(660, 1060, 180, 280);
+  const terrain = new T.PlaneGeometry(900, 2000, 220, 440);
   terrain.rotateX(-Math.PI / 2);
   const pos = terrain.attributes.position,
     colors: number[] = [];
-  const soil = new T.Color("#807e69"),
-    grass = new T.Color("#62694f"),
-    stone = new T.Color("#797b70"),
-    bed = new T.Color("#8c8266");
+  for (let i = 0; i < pos.count; i++)
+    pos.setY(i, riverBed(pos.getX(i), pos.getZ(i)));
+  terrain.computeVertexNormals();
+  const soil = new T.Color("#887d62"),
+    grass = new T.Color("#526748"),
+    stone = new T.Color("#747a78"),
+    bed = new T.Color("#b9aa81");
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i),
       z = pos.getZ(i),
-      y = riverBed(x, z);
-    pos.setY(i, y);
-    const d = Math.abs(x - riverCenter(z)),
+      y = pos.getY(i),
+      d = Math.abs(x - riverCenter(z));
+    const steep =
+      1 - T.MathUtils.smoothstep(terrain.attributes.normal.getY(i), 0.55, 0.9);
+    const vegetation = groundNoise(x * 0.027, z * 0.021),
       c = soil.clone();
     if (y < 0)
-      c.copy(bed).lerp(stone, (Math.sin(x * 0.16 + z * 0.12) + 1) * 0.3);
-    else if (d > riverWidth(z) + 28)
-      c.copy(grass).lerp(
+      c.copy(bed).lerp(stone, Math.exp(-(((z + 120) / 85) ** 2)) * 0.65);
+    else {
+      c.lerp(grass, vegetation * 0.88).lerp(
         stone,
-        Math.max(0, Math.sin(x * 0.024 + z * 0.019)) * 0.7,
+        Math.min(1, steep * 0.95 + Math.max(0, y - 60) / 150),
       );
-    else c.lerp(stone, 0.35);
+      if (Math.abs(d - riverWidth(z) - 18) < 2 && y < 18) c.lerp(bed, 0.4);
+    }
     colors.push(c.r, c.g, c.b);
   }
   terrain.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
-  terrain.computeVertexNormals();
   const ground = new T.Mesh(
     terrain,
     decorate(
@@ -117,12 +137,14 @@ export function buildRiverWorld(scene: T.Scene) {
     850,
   );
   for (let i = 0; i < 850; i++) {
-    const z = (random() - 0.5) * 990,
-      x =
-        riverCenter(z) +
-        (random() - 0.5) * (i < 450 ? riverWidth(z) * 2.6 : 310),
-      y = riverBed(x, z),
-      s = 0.4 + random() * 2.6;
+    const shallow = i < 330;
+    const z = shallow ? 155 + random() * 135 : (random() - 0.5) * 990;
+    const x =
+      riverCenter(z) +
+      (random() - 0.5) *
+        (shallow ? riverWidth(z) * 2.2 : i < 500 ? riverWidth(z) * 2.6 : 310);
+    const y = riverBed(x, z),
+      s = shallow ? 0.15 + random() * 0.7 : 0.65 + random() * 3.5;
     dummy.position.set(x, y + s * 0.25, z);
     dummy.rotation.set(random(), random() * 6, random() * 0.6);
     dummy.scale.set(s * (1 + random()), s * 0.65, s);
@@ -181,6 +203,30 @@ export function buildRiverWorld(scene: T.Scene) {
   foliage.castShadow = true;
   foliage.receiveShadow = true;
   scene.add(trunks, foliage);
+  const reeds = new T.InstancedMesh(
+    new T.ConeGeometry(0.07, 1.5, 3),
+    new T.MeshStandardMaterial({ color: "#7c8956", roughness: 1 }),
+    750,
+  );
+  reeds.name = "river-bank-reeds";
+  for (let i = 0; i < 750; i++) {
+    const z = 80 + random() * 280,
+      side = random() > 0.5 ? 1 : -1,
+      x = riverCenter(z) + side * (riverWidth(z) + 4 + random() * 15),
+      y = riverBed(x, z);
+    const h = 0.5 + random() * 1.4;
+    dummy.position.set(x, y + h * 0.65, z);
+    dummy.rotation.set(
+      (random() - 0.5) * 0.3,
+      random() * 6,
+      (random() - 0.5) * 0.4,
+    );
+    dummy.scale.set(1, h, 1);
+    dummy.updateMatrix();
+    reeds.setMatrixAt(i, dummy.matrix);
+  }
+  scene.add(reeds);
+
   const bridge = new T.Group();
   bridge.name = "river-inspection-bridge";
   scene.add(bridge);

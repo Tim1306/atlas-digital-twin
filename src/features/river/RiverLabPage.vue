@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 import { useUiStore } from "../../stores/ui";
 import { useAuthStore } from "../../stores/auth";
 import { createRiverRenderer, type RiverFrame } from "./riverRenderer";
+import { riverTourStages, riverTourDuration } from "./riverTour";
 import { riverDefaults, type RiverView } from "./riverModel";
 import "./river.css";
 const { locale } = useI18n(),
@@ -20,6 +21,9 @@ const host = ref<HTMLElement | null>(null),
 const settings = reactive({ ...riverDefaults });
 const frame = ref<RiverFrame>({
   moving: false,
+  view: "overview",
+  reach: "channel",
+  tour: { status: "idle", time: 0, stage: 0 },
   underwater: false,
   depth: 0,
   fps: 0,
@@ -27,9 +31,11 @@ const frame = ref<RiverFrame>({
 });
 const views: { id: RiverView; zh: string; en: string; number: string }[] = [
   { id: "overview", zh: "河道全景", en: "River overview", number: "01" },
-  { id: "surface", zh: "贴水观察", en: "Water surface", number: "02" },
-  { id: "underwater", zh: "进入水下", en: "Go underwater", number: "03" },
-  { id: "pier", zh: "桥墩检查", en: "Inspect pier", number: "04" },
+  { id: "shallows", zh: "浅滩观察", en: "Shallows", number: "02" },
+  { id: "pool", zh: "深潭观察", en: "Deep pool", number: "03" },
+  { id: "surface", zh: "贴水观察", en: "Water surface", number: "04" },
+  { id: "underwater", zh: "进入水下", en: "Go underwater", number: "05" },
+  { id: "pier", zh: "桥墩检查", en: "Inspect pier", number: "06" },
 ];
 let engine: ReturnType<typeof createRiverRenderer> | undefined;
 function go(id: RiverView) {
@@ -38,7 +44,14 @@ function go(id: RiverView) {
   frame.value.moving = true;
   engine?.setView(id);
 }
+function toggleTour() {
+  engine?.tourAction(frame.value.tour.status === "playing" ? "pause" : "play");
+}
+function seekTour(event: Event) {
+  engine?.seekTour(Number((event.target as HTMLInputElement).value));
+}
 function reset() {
+  engine?.tourAction("stop");
   Object.assign(settings, riverDefaults);
   recordedAt.value = "";
   go("overview");
@@ -59,6 +72,8 @@ onMounted(() => {
       () => ui.theme,
       (value) => {
         frame.value = value;
+        view.value = value.view;
+        inspection.value = value.view === "pier";
         ready.value = true;
       },
       () => go("pier"),
@@ -81,6 +96,24 @@ onBeforeUnmount(() => engine?.dispose());
         <h1>{{ text("河流水面与水下", "River surface & underwater") }}</h1>
       </div>
       <div class="river-header-actions">
+        <button class="river-play" :disabled="!ready" @click="toggleTour">
+          {{
+            frame.tour.status === "playing"
+              ? text("暂停巡检", "Pause tour")
+              : frame.tour.status === "paused"
+                ? text("继续巡检", "Resume tour")
+                : frame.tour.status === "complete"
+                  ? text("重新播放", "Replay tour")
+                  : text("自动巡检", "Start tour")
+          }}
+        </button>
+        <button
+          v-if="frame.tour.status !== 'idle'"
+          :disabled="!ready"
+          @click="engine?.tourAction('restart')"
+        >
+          {{ text("从头播放", "Restart tour") }}
+        </button>
         <button @click="reset">
           {{ text("重置实验", "Reset experiment") }}</button
         ><button
@@ -95,6 +128,7 @@ onBeforeUnmount(() => engine?.dispose());
     </header>
     <section
       :data-moving="frame.moving"
+      :data-tour="frame.tour.status"
       class="river-stage"
       :aria-label="text('河道三维观察场景', 'River observation scene')"
     >
@@ -112,7 +146,17 @@ onBeforeUnmount(() => engine?.dispose());
         }}<span v-if="ready">{{
           frame.underwater
             ? `${text("入水深度", "Depth")} ${frame.depth.toFixed(1)} m`
-            : text("浅滩 / 深潭 / 桥梁", "Shallows / Pool / Bridge")
+            : frame.reach === "shallows"
+              ? text(
+                  "浅滩 · 透底砂石与细波",
+                  "Shallows · Visible gravel and fine ripples",
+                )
+              : frame.reach === "pool"
+                ? text(
+                    "深潭 · 深色水体与宽缓波纹",
+                    "Deep pool · Dark water and broad ripples",
+                  )
+                : text("河道 / 桥梁", "Channel / Bridge")
         }}</span>
       </div>
       <div v-if="failed" class="river-error" role="alert">
@@ -251,6 +295,49 @@ onBeforeUnmount(() => engine?.dispose());
           )
         }}</small>
       </aside>
+      <section
+        v-if="frame.tour.status !== 'idle'"
+        class="river-tour"
+        :aria-label="text('自动巡检进度', 'Tour playback')"
+      >
+        <div>
+          <span
+            >{{ String(frame.tour.stage + 1).padStart(2, "0") }} /
+            {{ riverTourStages.length }} ·
+            {{
+              frame.tour.status === "paused"
+                ? text("已暂停 · 可自由观察", "Paused · Explore freely")
+                : frame.tour.status === "complete"
+                  ? text("播放完成", "Tour complete")
+                  : text("自动巡检中", "Tour playing")
+            }}</span
+          ><time
+            >{{ Math.floor(frame.tour.time) }} / {{ riverTourDuration }} s</time
+          >
+        </div>
+        <p>
+          {{
+            frame.tour.status === "paused"
+              ? text(
+                  "运镜已暂停，水面继续流动；可拖动镜头观察。",
+                  "Camera paused; water keeps flowing. Drag to inspect freely.",
+                )
+              : text(
+                  riverTourStages[frame.tour.stage].zh,
+                  riverTourStages[frame.tour.stage].en,
+                )
+          }}
+        </p>
+        <input
+          type="range"
+          min="0"
+          :max="riverTourDuration"
+          step=".1"
+          :value="frame.tour.time"
+          :aria-label="text('巡检进度', 'Tour progress')"
+          @input="seekTour"
+        />
+      </section>
       <footer class="river-hud">
         <span>{{
           text(

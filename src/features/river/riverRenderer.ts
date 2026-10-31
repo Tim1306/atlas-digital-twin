@@ -1,6 +1,7 @@
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { Reflector } from "three/addons/objects/Reflector.js";
+import { RiverTour, riverTourPose, type TourStatus } from "./riverTour";
 import { buildRiverWorld } from "./riverWorld";
 import {
   riverCenter,
@@ -16,6 +17,9 @@ import { disposeThreeScene } from "../../utils/threeResources";
 import { createCleanupStack } from "../../utils/cleanup";
 export interface RiverFrame {
   moving: boolean;
+  view: RiverView;
+  reach: "shallows" | "pool" | "channel";
+  tour: { status: TourStatus; time: number; stage: number };
   underwater: boolean;
   depth: number;
   fps: number;
@@ -30,6 +34,9 @@ export function createRiverRenderer(
   onError: () => void,
 ) {
   const cleanup = createCleanupStack();
+  const tour = new RiverTour();
+  let activeView: RiverView = "overview",
+    joiningTour = false;
   let disposed = false,
     frame = 0,
     elapsed = 0,
@@ -80,9 +87,16 @@ export function createRiverRenderer(
     );
     const scene = new T.Scene();
     scene.background = new T.Color("#a6c6d2");
-    scene.fog = new T.FogExp2("#a6c6d2", 0.0014);
+    scene.fog = new T.FogExp2("#a6c6d2", 0.0018);
     cleanup.add(() => disposeThreeScene(scene));
     const camera = new T.PerspectiveCamera(51, 1, 0.12, 1800);
+    const resetFrameClock = () => {
+      last = 0;
+    };
+    document.addEventListener("visibilitychange", resetFrameClock);
+    cleanup.add(() =>
+      document.removeEventListener("visibilitychange", resetFrameClock),
+    );
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.075;
@@ -92,6 +106,8 @@ export function createRiverRenderer(
     controls.enablePan = true;
     controls.addEventListener("start", () => {
       travel = undefined;
+      joiningTour = false;
+      tour.pause();
     });
     cleanup.add(() => controls.dispose());
     const hemi = new T.HemisphereLight("#d9efff", "#737055", 2.2);
@@ -106,12 +122,13 @@ export function createRiverRenderer(
     sun.shadow.camera.bottom = -300;
     sun.shadow.camera.near = 1;
     sun.shadow.camera.far = 850;
-    sun.shadow.bias = -0.0004;
+    sun.shadow.bias = -0.0008;
+    sun.shadow.normalBias = 0.65;
     sun.target.position.set(0, 0, 40);
     scene.add(sun, sun.target);
     cleanup.add(() => sun.shadow.dispose());
     const world = buildRiverWorld(scene);
-    const surfaceGeometry = new T.PlaneGeometry(1, 1000, 72, 360);
+    const surfaceGeometry = new T.PlaneGeometry(1, 1900, 72, 500);
     surfaceGeometry.rotateX(-Math.PI / 2);
     const position = surfaceGeometry.attributes.position;
     for (let i = 0; i < position.count; i++) {
@@ -158,6 +175,7 @@ export function createRiverRenderer(
       uDepth: { value: refraction.depthTexture },
       uReflectionMatrix: { value: new T.Matrix4() },
       uPiers: { value: world.piers },
+      uFogColor: { value: scene.background },
     };
     const water = new T.Mesh(
       surfaceGeometry,
@@ -190,6 +208,7 @@ export function createRiverRenderer(
       uNear: uniforms.uNear,
       uFar: uniforms.uFar,
       uInverseProjection: { value: camera.projectionMatrixInverse },
+      uPool: { value: 0 },
     };
     const post = new T.Mesh(
       new T.PlaneGeometry(2, 2),
@@ -227,6 +246,9 @@ export function createRiverRenderer(
     cleanup.add(() => observer.disconnect());
     resize();
     const setView = (view: RiverView, instant = false) => {
+      tour.pause();
+      joiningTour = false;
+      activeView = view;
       const p = riverPreset(view, settings().level),
         eye = new T.Vector3(...p.eye),
         target = new T.Vector3(...p.target);
@@ -247,6 +269,43 @@ export function createRiverRenderer(
         };
     };
     setView("overview", true);
+    const tourAction = (action: "play" | "pause" | "restart" | "stop") => {
+      if (action === "pause") {
+        tour.pause();
+        travel = undefined;
+        joiningTour = false;
+        return;
+      }
+      if (action === "stop") {
+        tour.stop();
+        travel = undefined;
+        joiningTour = false;
+        return;
+      }
+      if (action === "restart") tour.restart();
+      else tour.play();
+      const pose = riverTourPose(tour.time, settings().level);
+      activeView = pose.view;
+      joiningTour = true;
+      travel = {
+        eye: new T.Vector3(...pose.eye),
+        target: new T.Vector3(...pose.target),
+        startEye: camera.position.clone(),
+        startTarget: controls.target.clone(),
+        elapsed: 0,
+      };
+    };
+    const seekTour = (time: number) => {
+      tour.seek(time);
+      travel = undefined;
+      joiningTour = false;
+      const pose = riverTourPose(tour.time, settings().level);
+      activeView = pose.view;
+      camera.position.set(...pose.eye);
+      controls.target.set(...pose.target);
+      controls.update();
+    };
+
     const ray = new T.Raycaster(),
       pointer = new T.Vector2();
     let down = new T.Vector2();
@@ -282,7 +341,9 @@ export function createRiverRenderer(
         last = now;
         return;
       }
-      const dt = Math.min(0.15, last ? (now - last) / 1000 : 0);
+      const visibleDelta = Math.max(0, last ? (now - last) / 1000 : 0);
+      const dt = Math.min(0.15, visibleDelta),
+        tourDelta = Math.min(1, visibleDelta);
       last = now;
       const s = settings();
       elapsed += dt * s.flow;
@@ -292,18 +353,29 @@ export function createRiverRenderer(
       hemi.intensity = 1.5 + day * 0.8;
       sun.intensity = 1.4 + day * 1.9;
       renderer.toneMappingExposure = 1.12;
+      if (tour.status === "playing" && !joiningTour) {
+        tour.advance(tourDelta);
+        const pose = riverTourPose(tour.time, s.level);
+        activeView = pose.view;
+        camera.position.set(...pose.eye);
+        controls.target.set(...pose.target);
+      }
+      controls.enableDamping = tour.status !== "playing";
       if (travel) {
-        travel.elapsed += dt;
+        travel.elapsed += tourDelta;
         const t = Math.min(1, travel.elapsed / 2.6),
           ease = t * t * (3 - 2 * t);
         camera.position.lerpVectors(travel.startEye, travel.eye, ease);
         controls.target.lerpVectors(travel.startTarget, travel.target, ease);
-        if (t === 1) travel = undefined;
+        if (t === 1) {
+          travel = undefined;
+          joiningTour = false;
+        }
       }
       controls.update();
       if (
-        Math.abs(camera.position.x) < 325 &&
-        Math.abs(camera.position.z) < 510
+        Math.abs(camera.position.x) < 445 &&
+        Math.abs(camera.position.z) < 995
       )
         camera.position.y = Math.max(
           camera.position.y,
@@ -319,6 +391,9 @@ export function createRiverRenderer(
       uniforms.uTurbidity.value = s.turbidity;
       uniforms.uUnder.value = under;
       uniforms.uDay.value = day;
+      postUniforms.uPool.value = Math.exp(
+        -(((camera.position.z + 120) / 85) ** 2),
+      );
       world.update(elapsed, s.level);
       world.marker.visible = true;
       scene.updateMatrixWorld();
@@ -366,6 +441,18 @@ export function createRiverRenderer(
         projected.copy(world.marker.position).project(camera);
         onFrame({
           moving: Boolean(travel),
+          view: activeView,
+          reach:
+            controls.target.z > 145
+              ? "shallows"
+              : controls.target.z < -40
+                ? "pool"
+                : "channel",
+          tour: {
+            status: tour.status,
+            time: tour.time,
+            stage: riverTourPose(tour.time, s.level).index,
+          },
           underwater: under > 0.5,
           depth: Math.max(0, height - camera.position.y),
           fps: Math.round(
@@ -390,6 +477,8 @@ export function createRiverRenderer(
     cleanup.add(() => cancelAnimationFrame(frame));
     return {
       setView,
+      tourAction,
+      seekTour,
       dispose: () => {
         disposed = true;
         cleanup.dispose();
