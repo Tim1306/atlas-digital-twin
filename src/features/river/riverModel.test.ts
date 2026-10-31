@@ -48,7 +48,18 @@ describe("river observation model", () => {
     expect(immersion(0.4, 0)).toBe(0);
     expect(immersion(-0.4, 0)).toBe(1);
     expect(immersion(0, 0)).toBeCloseTo(0.5);
-    expect(Math.abs(riverWave(100, 200, 50, 2))).toBeLessThanOrEqual(0.34);
+    expect(Math.abs(riverWave(100, 200, 50, 2))).toBeLessThanOrEqual(1.18);
+  });
+  it("produces visible animated crests while keeping the maximum setting bounded", () => {
+    const samples = Array.from({ length: 400 }, (_, i) =>
+      riverWave(riverCenter(-120), -120, i * 0.05, 1),
+    );
+    expect(Math.max(...samples) - Math.min(...samples)).toBeGreaterThan(0.6);
+    for (const height of samples) {
+      expect(Number.isFinite(height)).toBe(true);
+      expect(Math.abs(height * 2)).toBeLessThanOrEqual(1.173);
+    }
+    expect(riverWave(0, -120, 1, 0)).toBe(0);
   });
   it("generates finite geometry and instance transforms, merges bridge parts, and releases scene resources", () => {
     const scene = new T.Scene();

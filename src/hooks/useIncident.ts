@@ -44,7 +44,7 @@ export function useIncident(
     incidentStage.value = stage;
     publish({
       title: labels[stage],
-      detail: "B2 栋 2 楼 · 烟感火警模拟演示",
+      detail: "B2 栋 2 楼 · 烟感火警模拟数据",
       value: labels[stage],
     });
     schedule();

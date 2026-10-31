@@ -213,7 +213,7 @@ onBeforeUnmount(() => {
               failed
                 ? text("模型加载失败", "Model loading failed")
                 : ready
-                  ? text("示例楼宇已就绪", "Example building ready")
+                  ? text("楼宇模型已就绪", "Example building ready")
                   : text("正在加载楼宇…", "Loading building…")
             }}
           </div>
@@ -221,7 +221,7 @@ onBeforeUnmount(() => {
         <section class="geo-chart">
           <div class="geo-stats">
             <span
-              >{{ text("示例楼宇", "Example building")
+              >{{ text("楼宇模型", "Example building")
               }}<strong>{{
                 text("六层 · 48 × 32m", "6 floors · 48 × 32m")
               }}</strong></span
@@ -324,7 +324,7 @@ onBeforeUnmount(() => {
         <p class="geo-note">
           {{
             text(
-              "内置楼宇为结构示例，并非真实 BIM。使用模型本地东、北、上坐标，原点位于底层；剖切仅隐藏几何，不生成实体封口。",
+              "内置楼宇为结构模型，并非真实 BIM。使用模型本地东、北、上坐标，原点位于底层；剖切仅隐藏几何，不生成实体封口。",
               "The built-in building is a structural example, not real BIM. Coordinates are local east, north and up from the ground floor. Clipping hides geometry without generating solid caps.",
             )
           }}

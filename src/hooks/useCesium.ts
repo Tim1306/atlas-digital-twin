@@ -87,7 +87,7 @@ export function useCesium(
         buildings: token && !lake ? "loading" : "fallback",
         message: token
           ? "正在加载真实空间数据…"
-          : "未配置 Token · 椭球基础演示，真实分析不可用",
+          : "未配置 Token · 椭球视图，真实分析不可用",
       };
       const ctx: CesiumContext = {
         viewer,

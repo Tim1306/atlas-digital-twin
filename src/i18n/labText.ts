@@ -5,7 +5,7 @@ const entries = Object.entries(labEnglish).sort(
 );
 export function translateLab(value: unknown, language: string): string {
   const text = String(value ?? "");
-  if (language !== "en") return text;
+  if (language !== "en") return text.replace(/演示/g, "").replace(/示例/g, "参考");
   if (labEnglish[text]) return labEnglish[text];
   let result = text;
   for (const [source, target] of entries)

@@ -440,7 +440,7 @@ function duration(a: number, b: number) {
               run.started
                 ? L(config.narration[run.phase])
                 : C(
-                    "从全景进入事件现场，启动演示或切换手动处置。",
+                    "从全景进入事件现场，启动播放或切换手动处置。",
                     "Explore the scene, then start playback or switch to manual response.",
                   )
             }}
@@ -609,7 +609,7 @@ function duration(a: number, b: number) {
           <p>
             {{
               C(
-                "双站协同，医疗接应；六层火场、双路供水与180人清点同步演示。",
+                "双站协同，医疗接应；六层火场、双路供水与180人清点同步推进。",
                 "Two stations and medical support; level 6 suppression, dual water lines and 180-person accountability.",
               )
             }}
@@ -646,7 +646,7 @@ function duration(a: number, b: number) {
           <p v-if="!authorized">
             {{
               C(
-                "只读角色：可观看自动演示，不写入处置记录。",
+                "只读角色：可观看自动播放，不写入处置记录。",
                 "Read-only playback: response records are not written.",
               )
             }}
@@ -654,7 +654,7 @@ function duration(a: number, b: number) {
           <p v-else-if="!run.manual">
             {{
               C(
-                "自动演示会依次执行确认、联动与复核。",
+                "自动播放会依次执行确认、联动与复核。",
                 "Guided playback performs acknowledgement, response and verification.",
               )
             }}
@@ -719,9 +719,9 @@ function duration(a: number, b: number) {
         />{{ C("手动处置", "Manual response") }}</label
       ><span class="ops-time"
         >{{ run.elapsed.toFixed(1) }} s
-        <small>{{ C("演示时间", "scenario time") }}</small></span
+        <small>{{ C("场景时间", "scenario time") }}</small></span
       ><button :aria-expanded="settings" @click="settings = !settings">
-        ⚙ {{ C("演示设置", "Presentation settings") }}
+        ⚙ {{ C("播放设置", "Presentation settings") }}
       </button>
     </div>
     <div v-if="settings" class="ops-settings">

@@ -12,7 +12,7 @@ varying vec3 vWorld; varying vec4 vClip; varying float vDepth;
 void main(){
  vec3 p=position;
  float pool=exp(-pow((p.z+120.)/85.,2.));
- p.y=uLevel+uWaves*(.55+.6*pool)*(.09*sin(p.x*.14+p.z*.22-uTime*1.8)+.055*sin(p.x*.37-p.z*.19-uTime*2.5)+.025*sin(p.x*.69+p.z*.48-uTime*3.1));
+ p.y=uLevel+uWaves*(.55+.6*pool)*(.27*sin(p.x*.14+p.z*.22-uTime*1.8)+.165*sin(p.x*.37-p.z*.19-uTime*2.5)+.075*sin(p.x*.69+p.z*.48-uTime*3.1));
  vWorld=p;vec4 mv=viewMatrix*vec4(p,1.);vDepth=-mv.z;vClip=projectionMatrix*mv;gl_Position=vClip;
 }
 `;
@@ -64,7 +64,14 @@ void main(){
  vec2 g0=waveGradient(p-flow*(phase0-.5)*7.,footprint,pool);
  vec2 g1=waveGradient(p-flow*(phase1-.5)*7.,footprint,pool);
  vec2 slope=mix(g1,g0,blend)*mix(.72,1.3,pool);
- slope+=vec2(.013*cos(p.x*.14+p.y*.22-uTime*1.8),.020*cos(p.x*.14+p.y*.22-uTime*1.8));
+ float a=p.x*.14+p.y*.22-uTime*1.8;
+ float b=p.x*.37-p.y*.19-uTime*2.5;
+ float c=p.x*.69+p.y*.48-uTime*3.1;
+ float height=.27*sin(a)+.165*sin(b)+.075*sin(c);
+ vec2 geometricSlope=.27*vec2(.14,.22)*cos(a)+.165*vec2(.37,-.19)*cos(b)+.075*vec2(.69,.48)*cos(c);
+ geometricSlope*=.55+.6*pool;
+ geometricSlope.y+=height*.6*pool*(-2.*(p.y+120.)/(85.*85.));
+ slope+=geometricSlope;
  float distanceFade=mix(1.,.6,smoothstep(35.,450.,distance(cameraPosition,vWorld)));
  vec3 N=normalize(vec3(-slope.x*uWaves*distanceFade,1.,-slope.y*uWaves*distanceFade));
  vec3 V=normalize(cameraPosition-vWorld);if(!gl_FrontFacing)N=-N;

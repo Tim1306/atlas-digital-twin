@@ -69,8 +69,8 @@ export const labEnglish: Record<string, string> = {
   自动旋转: "Auto rotation",
   启动压力测试: "Start stress test",
   "多 Pass 辉光": "Multi-pass bloom",
-  "以杭州科创园区为设计意向，演示烟感报警、警情通报、现场处置与警情关闭。":
-    "A fictional technology campus demonstrates smoke detection, notification, response and incident closure.",
+  "以杭州科创园区为设计意向，展示烟感报警、警情通报、现场处置与警情关闭。":
+    "A fictional technology campus covers smoke detection, notification, response and incident closure.",
   "程序化生成裙楼、玻璃幕墙与屋顶设备":
     "Procedural podiums, glass facades and rooftop equipment",
   "GLSL 楼层窗格、扫描光带与流动围栏":
@@ -144,8 +144,8 @@ export const labEnglish: Record<string, string> = {
   "沿线 UV 驱动流动光带": "Line UV coordinates drive flowing light bands",
   "墙体几何 + 纵向衰减": "Wall geometry and vertical attenuation",
   动态围栏高度与材质同步更新: "Synchronize fence height and material updates",
-  "为预设几何演示，不包含真实设备告警联动。":
-    "Preset geometry demonstration without live equipment alarm integration.",
+  "使用预设几何，不包含真实设备告警联动。":
+    "Preset geometry visualization without live equipment alarm integration.",
   "从离散监测点出发，重建连续的空间分布。":
     "Reconstruct a continuous field from discrete monitoring points.",
   "Worker 中执行普通克里金插值": "Ordinary kriging runs in a Worker",
@@ -153,7 +153,7 @@ export const labEnglish: Record<string, string> = {
     "Exponential semivariogram and constrained linear solver",
   二维颜色与三维曲面共享同一热力场:
     "2D colors and 3D surface share the same field",
-  "使用模拟温度数据（°C）；局部平面坐标适合小范围演示，外推不代表实测。":
+  "使用模拟温度数据（°C）；局部平面坐标适合小范围分析，外推不代表实测。":
     "Simulated temperature (°C); local planar coordinates suit small areas. Extrapolation is not measured data.",
   "从观察者的视角出发，判断城市中什么可见、什么被遮挡。":
     "Inspect visibility and occlusion from an observer's perspective.",
@@ -266,8 +266,8 @@ export const labEnglish: Record<string, string> = {
   "正在计算…": "Calculating…",
   "普通克里金 · 模拟数据": "Ordinary kriging · Simulated data",
   "正在加载真实空间数据…": "Loading real spatial data…",
-  "未配置 Token · 椭球基础演示，真实分析不可用":
-    "No Token · Ellipsoid demo; real analysis unavailable",
+  "未配置 Token · 椭球视图，真实分析不可用":
+    "No Token · Ellipsoid view; real analysis unavailable",
   "地形不可用 · 真实分析已禁用，请重试":
     "Terrain unavailable · Real analysis disabled; retry",
   "部分建筑不可用 · 含建筑遮挡分析已禁用":
@@ -379,7 +379,7 @@ export const labEnglish: Record<string, string> = {
   已通知并派单: "Notified and dispatched",
   保安已到场: "Security team on site",
   火警已处置完成: "Fire incident resolved",
-  "B2 栋 2 楼 · 烟感火警模拟演示":
+  "B2 栋 2 楼 · 烟感火警模拟数据":
     "Building B2, floor 2 · Simulated smoke alarm",
   "B2 栋 2 楼 · 烟感报警": "Building B2, floor 2 · Smoke alarm",
   "云栖 · 智慧园区": "Yunqi · Smart campus",
@@ -389,10 +389,13 @@ export const labEnglish: Record<string, string> = {
   全园视角: "Campus view",
   视角复位: "Reset view",
   设施在线: "Facilities online",
-  火警处置演示: "Fire response demo",
+  火警处置: "Fire response",
+  火警处置演示: "Fire response",
   模拟烟感报警: "Simulate smoke alarm",
-  自动演示: "Auto demo",
-  重置演示: "Reset demo",
+  自动播放: "Automatic playback",
+  自动演示: "Automatic playback",
+  重置流程: "Reset response",
+  重置演示: "Reset playback",
   发现: "Detected",
   通报: "Reported",
   到场: "Arrived",
@@ -442,7 +445,8 @@ export const labEnglish: Record<string, string> = {
   隔离零件: "Isolate part",
   定子模块: "Stator module",
   模拟建筑属性: "Simulated building properties",
-  烟感火警演示: "Smoke alarm demonstration",
+  烟感火警: "Smoke alarm",
+  烟感火警演示: "Smoke alarm visualization",
   火警已处置: "Fire resolved",
   " 层": " floors",
   " 粒子": " particles",

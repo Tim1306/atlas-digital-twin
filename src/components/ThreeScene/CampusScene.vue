@@ -300,7 +300,7 @@ useThree(
       }
       emit("result", {
         title: b.name,
-        detail: `${b.use} · ${b.floors} 层 · 模拟建筑属性${index === 3 ? (incidentStage.value === "resolved" ? " · 火警已处置" : " · 烟感火警演示") : ""}`,
+        detail: `${b.use} · ${b.floors} 层 · 模拟建筑属性${index === 3 ? (incidentStage.value === "resolved" ? " · 火警已处置" : " · 烟感火警") : ""}`,
         value: `${Math.round(b.w * b.d * b.floors * 100)} m²`,
       });
     };
@@ -388,7 +388,7 @@ useThree(
   </div>
   <div class="incident-card">
     <div class="incident-head">
-      <span>{{ L("火警处置演示") }}</span
+      <span>{{ L("火警处置") }}</span
       ><strong>{{
         L(
           incidentStage === "idle"
@@ -438,7 +438,7 @@ useThree(
           v-model="autoDemo"
           type="checkbox"
           @change="toggleDemo"
-        /><span>{{ L("自动演示") }}</span></label
+        /><span>{{ L("自动播放") }}</span></label
       ><button @click="alarm">{{ L("模拟烟感报警") }}</button
       ><button
         v-if="incidentStage !== 'idle' && incidentStage !== 'resolved'"
@@ -456,7 +456,7 @@ useThree(
           )
         }}</button
       ><button v-else-if="incidentStage === 'resolved'" @click="resetAlarm">
-        {{ L("重置演示") }}
+        {{ L("重置流程") }}
       </button>
     </div>
   </div>
