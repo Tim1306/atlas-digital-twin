@@ -269,6 +269,11 @@ test("river patrol infrastructure and issue response change the scene", async ({
 }, info) => {
   await enter(page);
   await expect(page).toHaveURL(/\/story\/river-patrol$/);
+  await expect(page.locator(".river-workbench")).toBeHidden();
+  const canvasBounds = await page.locator("canvas").boundingBox();
+  expect(canvasBounds!.height).toBeGreaterThan(
+    page.viewportSize()!.height * 0.7,
+  );
   await expect(
     page.getByRole("link", { name: "River patrol", exact: true }),
   ).toHaveCount(1);
@@ -288,6 +293,7 @@ test("river patrol infrastructure and issue response change the scene", async ({
       fullPage: true,
     });
   }
+  await page.getByRole("button", { name: /^Patrol tasks/ }).click();
   for (const code of ["B-01", "F-02", "O-03", "P-02"]) {
     await page
       .locator(".river-case-list button")
@@ -313,12 +319,16 @@ test("river patrol infrastructure and issue response change the scene", async ({
   await expect(page.locator(".river-task-heading")).toContainText(
     "Archived 4 / 4",
   );
+  await page
+    .getByRole("button", { name: "Close patrol tasks", exact: true })
+    .click();
   await view(page, "Bank inspection");
   await page.screenshot({
     path: info.outputPath("patrol-bank-restored.png"),
     fullPage: true,
   });
   await page.getByRole("button", { name: "Reset patrol", exact: true }).click();
+  await page.getByRole("button", { name: /^Patrol tasks/ }).click();
   await expect(page.locator(".river-task-heading")).toContainText(
     "Archived 0 / 4",
   );

@@ -498,3 +498,61 @@
     gap: 8px;
   }
 }
+
+/* 任务抽屉覆盖显示，画布保留完整工作区尺寸。 */
+.river-lab {
+  position: relative;
+}
+.river-title {
+  flex-shrink: 0;
+}
+.river-stage {
+  flex: 1 0 510px;
+}
+.river-workbench {
+  position: absolute;
+  z-index: 12;
+  right: 22px;
+  top: 87px;
+  bottom: 22px;
+  width: min(430px, calc(100% - 44px));
+  overflow: auto;
+  box-shadow: 0 15px 45px #0005;
+  background: var(--panel);
+}
+.river-workbench .river-task-heading,
+.river-workbench .river-case-detail {
+  flex-direction: column;
+  align-items: flex-start;
+}
+.river-workbench .river-case-list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.river-workbench .river-task-heading {
+  padding-right: 22px;
+}
+.river-workbench .river-case-action {
+  max-width: none;
+  width: 100%;
+}
+.river-workbench-close {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  padding: 3px 9px !important;
+}
+@media (max-width: 700px) {
+  .river-workbench {
+    right: 12px;
+    top: 150px;
+    bottom: 12px;
+    width: calc(100% - 24px);
+  }
+  .river-header-actions {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .river-header-actions button {
+    padding: 8px;
+    font-size: 10px;
+  }
+}

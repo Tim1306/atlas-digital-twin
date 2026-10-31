@@ -23,6 +23,7 @@ const host = ref<HTMLElement | null>(null),
   ready = ref(false),
   failed = ref(false),
   panel = ref(false),
+  workbench = ref(false),
   inspection = ref(false),
   recordedAt = ref(""),
   view = ref<RiverView>("overview");
@@ -70,6 +71,8 @@ const nextText = (status: PatrolStatus) =>
     }[status],
   );
 function selectPoint(id: PatrolId) {
+  workbench.value = true;
+  panel.value = false;
   go(patrolPoints.find((p) => p.id === id)!.view);
   selected.value = id;
 }
@@ -172,6 +175,18 @@ onBeforeUnmount(() => engine?.dispose());
         <h1>{{ text("河道巡检", "River patrol") }}</h1>
       </div>
       <div class="river-header-actions">
+        <button
+          :aria-expanded="workbench"
+          aria-controls="river-workbench"
+          @click="
+            workbench = !workbench;
+            panel = false;
+          "
+        >
+          {{ text("巡检任务", "Patrol tasks") }} · {{ closedCount }}/{{
+            patrolPoints.length
+          }}
+        </button>
         <button class="river-play" :disabled="!ready" @click="toggleTour">
           {{
             frame.tour.status === "playing"
@@ -195,7 +210,10 @@ onBeforeUnmount(() => engine?.dispose());
         ><button
           :aria-expanded="panel"
           aria-controls="river-settings"
-          @click="panel = !panel"
+          @click="
+            panel = !panel;
+            workbench = false;
+          "
         >
           {{ text("水体参数", "Water settings") }}
           <span aria-hidden="true">{{ panel ? "−" : "+" }}</span>
@@ -353,7 +371,7 @@ onBeforeUnmount(() => engine?.dispose());
           }}
         </p>
       </aside>
-      <aside v-if="inspection && !panel" class="river-inspection">
+      <aside v-if="inspection && !panel && !workbench" class="river-inspection">
         <span class="river-eyebrow"
           >P-02 / {{ text("水下检查点", "UNDERWATER CHECKPOINT") }}</span
         >
@@ -458,9 +476,18 @@ onBeforeUnmount(() => engine?.dispose());
       </footer>
     </section>
     <section
+      v-show="workbench"
+      id="river-workbench"
       class="river-workbench"
       :aria-label="text('巡检任务与处置', 'Patrol task and response')"
     >
+      <button
+        class="river-workbench-close"
+        :aria-label="text('关闭巡检任务', 'Close patrol tasks')"
+        @click="workbench = false"
+      >
+        ×
+      </button>
       <div class="river-task-heading">
         <div>
           <span class="river-eyebrow"
